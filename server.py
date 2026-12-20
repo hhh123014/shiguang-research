@@ -1,8 +1,12 @@
+from typing import Literal
+
 from fastapi import FastAPI, Form, HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from deepseek_client import MODEL, build_messages, generate_plan
 from claim_review import take_claim_review
+import task_store
+from task_store import TaskNotFound
 from multi_fusion import answer_multi_fusion, build_multi_fusion_preview
 from reporting import generate_report, report_outline_from_preview
 from document_parser import MAX_BYTES, document_asset
@@ -230,6 +234,7 @@ class ReportOutlineRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     preview_id: str = Field(pattern=r"^[0-9a-f]{32}$", description="多问题逐题融合返回的一次性 preview_id")
+    task_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$", description="可选：把生成的大纲快照存入断点任务")
 
 
 class ReportGenerationRequest(BaseModel):
@@ -241,7 +246,16 @@ class ReportGenerationRequest(BaseModel):
 
 @app.post("/research/report/outline", summary="消费逐题预览生成研报大纲：全局资料编号、研究范围、章节与局限，不调用模型")
 def report_outline(request: ReportOutlineRequest):
-    return report_outline_from_preview(request.preview_id)
+    if request.task_id:
+        try:
+            task_store.STORE.get_task(request.task_id)
+        except TaskNotFound:
+            raise HTTPException(404, "研究任务不存在。")
+    result = report_outline_from_preview(request.preview_id)
+    if request.task_id:
+        snapshot = dict(result, kind="report_outline")
+        task_store.STORE.save_outline(request.task_id, snapshot)
+    return result
 
 
 @app.post("/research/report/generate", summary="确认大纲后逐节生成研报、校验引用并汇总摘要与资料目录")
@@ -263,3 +277,81 @@ def report_review(request: ReportReviewRequest):
 @app.get("/research/documents/{doc_id}/{asset}", summary="获取解析包、分块清单、向量清单或单张图片")
 def download_document_asset(doc_id: str, asset: str):
     return document_asset(doc_id, asset)
+
+
+class TaskCreateRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    topic: str = Field(min_length=1, max_length=200)
+
+
+class TaskResumeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    confirm_cost: bool = Field(default=False, strict=True, description="确认重新调用 DeepSeek 生成已保存大纲的报告；已完成步骤不需要")
+
+
+class TaskUsageCheckRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    outcome: Literal["not_executed", "executed", "unknown"]
+    note: str = Field(default="", max_length=500)
+
+
+def _get_task_or_404(task_id: str):
+    try:
+        return task_store.STORE.get_task(task_id)
+    except TaskNotFound:
+        raise HTTPException(404, "研究任务不存在。")
+
+
+@app.post("/research/tasks", summary="创建可断点恢复的研究任务（只记主题，不调用模型）")
+def create_research_task(request: TaskCreateRequest):
+    return task_store.STORE.create_task(request.topic)
+
+
+@app.get("/research/tasks", summary="列出本机保存的研究任务，服务重启后仍可找到")
+def list_research_tasks(limit: int = 50):
+    items = task_store.STORE.list_tasks(max(1, min(limit, 200)))
+    return {"count": len(items), "items": items}
+
+
+@app.get("/research/tasks/{task_id}", summary="查看研究任务保存的进度快照")
+def get_research_task(task_id: str):
+    return _get_task_or_404(task_id)
+
+
+@app.post("/research/tasks/{task_id}/resume", summary="查看下一步或按已保存大纲继续；默认免费预览，确认后才调用模型")
+def resume_research_task(task_id: str, request: TaskResumeRequest):
+    task = _get_task_or_404(task_id)
+    if not request.confirm_cost:
+        return task_store.STORE.resume_task(task_id)
+    if task["status"] == "completed" or "report_generate" in task["state"].get("completed_steps", []):
+        return {"task_id": task_id, "status": "completed", "already_completed": True, "result": task["state"].get("result")}
+    gate = task_store.STORE.begin_report_generate(task_id)
+    if not gate["allowed"]:
+        raise HTTPException(409, gate["message"])
+    try:
+        snapshot = dict(task["state"]["outline"], kind="report_outline")
+        from fusion import save_preview
+        from reporting import generate_report
+        new_report_id = save_preview(snapshot)
+        result = generate_report(new_report_id, True)
+    except Exception as exc:
+        task_store.STORE.mark_report_unknown(task_id, str(exc))
+        raise HTTPException(502, "继续生成时外部调用结果不明，请先核对用量，不要自动重试。") from None
+    uncertain = any(section.get("status") == "failed" and any("模型调用失败" in w for w in section.get("warnings", [])) for section in result.get("sections", []))
+    if uncertain:
+        task_store.STORE.mark_report_unknown(task_id, "模型调用失败，结果可能已产生用量，请核对。")
+        return {"task_id": task_id, "status": "awaiting_usage_check", "action": "check_usage_first", "result": result}
+    task_store.STORE.complete_report_generate(task_id, result)
+    return {"task_id": task_id, "status": "completed", "already_completed": False, "result": result}
+
+
+@app.post("/research/tasks/{task_id}/usage-check", summary="登记人工用量的核对结论：未执行/已执行/仍不明")
+def settle_task_usage_check(task_id: str, request: TaskUsageCheckRequest):
+    _get_task_or_404(task_id)
+    try:
+        return task_store.STORE.settle_usage_check(task_id, request.outcome, request.note)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None

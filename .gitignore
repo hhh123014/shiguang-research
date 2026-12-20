@@ -18,6 +18,7 @@ dist/
 tmp/
 output/parsed/
 output/milvus/
+output/research_tasks.sqlite3*
 *.log
 
 # 本机 IDE / 助手配置
