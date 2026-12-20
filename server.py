@@ -1,0 +1,229 @@
+from fastapi import FastAPI, Form, HTTPException, UploadFile
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from deepseek_client import MODEL, build_messages, generate_plan
+from multi_fusion import answer_multi_fusion, build_multi_fusion_preview
+from document_parser import MAX_BYTES, document_asset
+from research_workflow import RetrievalStrategy, WorkflowMode, workflow
+from text_chunking import DEFAULT_SIZE
+
+app = FastAPI(
+    title="拾光研报",
+    description="研究规划与联网搜索分别确认。文档解析、BGE-M3 向量化与 Milvus 检索在本机运行。",
+)
+
+
+class ResearchRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    topic: str = Field(min_length=1, examples=["瑞幸咖啡和库迪咖啡的价格对比"])
+
+
+@app.post("/research", summary="提交研究主题")
+def submit_research(request: ResearchRequest):
+    return {"message": "已接收研究主题", "topic": request.topic}
+
+
+class PlanRequest(ResearchRequest):
+    confirm_cost: bool = Field(default=False, strict=True, description="同意本次发送给 DeepSeek 并消耗额度")
+
+
+@app.post("/research/plan", summary="预览提示词或调用 DeepSeek 生成研究计划")
+def research_plan(request: PlanRequest):
+    if not request.confirm_cost:
+        return {"preview": True, "model": MODEL, "messages": build_messages(request.topic)}
+
+    result = generate_plan(request.topic)
+    return {"preview": False, "topic": request.topic, **result}
+
+
+class WorkflowRequest(PlanRequest):
+    search_concurrency: int = Field(
+        default=2, ge=1, le=3, strict=True, description="一批搜索同时处理的问题数上限，1 为串行"
+    )
+    mode: WorkflowMode = Field(
+        default="template", description="template 按模板补题，auto 自动拆题，search 搜索已有问题"
+    )
+    questions: list[str] = Field(default_factory=list, description="search 模式需提供 1 至 3 个不同问题")
+    confirm_search: bool = Field(
+        default=False, strict=True,
+        description="同意将问题发给 Tavily，每批最多三次基础搜索，并发时可能同时消耗额度",
+    )
+
+
+@app.post("/research/workflow", summary="研究规划、并发搜索与资料去重，默认仅预览")
+async def run_workflow(request: WorkflowRequest):
+    # 最长正常路径为 9 步，另设总步数保护，防止以后改图时意外循环。
+    state = await workflow.ainvoke(request.model_dump(), config={"recursion_limit": 12})
+    return {
+        "mode": state["mode"],
+        "topic": state["topic"],
+        "questions": state["questions"],
+        "rounds": state["rounds"],
+        "steps": state["steps"],
+        **state["result"],
+    }
+
+
+@app.post("/research/documents", summary="本地解析、清洗和分块，可选向量化（文字版 PDF，最多 10 MB、20 页）")
+async def upload_document(
+    file: UploadFile,
+    topic: str = Form("文档研究"),
+    chunk_size: int = Form(DEFAULT_SIZE, ge=64, le=2000, description="正文块大小，按字符计"),
+    chunk_overlap: int | None = Form(None, ge=0, description="重叠目标，默认块大小的十分之一，最多一半"),
+    embed: bool = Form(False, description="分块后继续使用本地 BGE-M3 生成向量"),
+    index_vectors: bool = Form(False, description="自动向量化并写入本机 Milvus，包含生成向量这一步"),
+):
+    overlap = chunk_size // 10 if chunk_overlap is None else chunk_overlap
+    try:
+        if overlap > chunk_size // 2:
+            raise HTTPException(422, "重叠长度不能超过块大小的一半。")
+        data = await file.read(MAX_BYTES + 1)
+    finally:
+        await file.close()
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, "练习版每份文档最大 10 MB。")
+    # 文件名只用作引用标签，绝不拿它拼接本地存储路径。
+    name = (file.filename or "").replace("\\", "/").split("/")[-1].strip()
+    state = await workflow.ainvoke({
+        "topic": topic.strip() or "文档研究", "pdf_data": data, "embed": embed,
+        "index_vectors": index_vectors,
+        "source_name": name[:255] or "document.pdf", "chunk_size": chunk_size, "chunk_overlap": overlap,
+    })
+    return {"topic": state["topic"], "steps": state["steps"], **state["result"]}
+
+
+@app.post("/research/documents/{doc_id}/embed", summary="复用已有分块，在本机生成 BGE-M3 向量")
+async def embed_existing_document(doc_id: str):
+    state = await workflow.ainvoke({"topic": "已有文档向量化", "existing_document_id": doc_id})
+    return {"steps": state["steps"], **state["result"]}
+
+
+@app.post("/research/documents/{doc_id}/index", summary="将第十二步的向量清单写入本机 Milvus")
+async def index_existing_document(doc_id: str):
+    state = await workflow.ainvoke({
+        "topic": "已有向量入库", "existing_document_id": doc_id, "index_vectors": True,
+    })
+    return {"steps": state["steps"], **state["result"]}
+
+
+class RetrieveRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    question: str = Field(min_length=1, max_length=1000, examples=["两家店的拿铁实际各付多少钱？"])
+    strategy: RetrievalStrategy = Field(
+        default="rerank", description="vector 向量，keyword 关键词，hybrid 混合，rerank 混合后重排序",
+    )
+    top_k: int = Field(default=3, ge=1, le=20, strict=True, description="最多返回几块资料")
+    document_id: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{32}$", description="留空检索所有已入库文档",
+    )
+
+
+@app.post("/research/retrieve", summary="用自然语言检索本机已入库的文档，返回原文和出处")
+async def retrieve(request: RetrieveRequest):
+    state = await workflow.ainvoke({
+        "topic": request.question, "retrieve": True, "top_k": request.top_k,
+        "filter_document_id": request.document_id, "strategy": request.strategy,
+    })
+    return {"steps": state["steps"], **state["result"]}
+
+
+class AnswerRequest(RetrieveRequest):
+    top_k: int = Field(default=5, ge=1, le=20, strict=True, description="最多检索几块资料，默认五块")
+    confirm_cost: bool = Field(
+        default=False, strict=True, description="同意本次把问题及检索到的编号原文发给 DeepSeek 并消耗额度",
+    )
+
+
+@app.post("/research/answer", summary="知识库问答，默认只在本机预览，确认后发送问题与资料给 DeepSeek")
+async def answer_from_knowledge(request: AnswerRequest):
+    state = await workflow.ainvoke({
+        "topic": request.question, "answer_from_sources": True, "top_k": request.top_k,
+        "strategy": request.strategy,
+        "filter_document_id": request.document_id, "confirm_cost": request.confirm_cost,
+    })
+    return {"steps": state["steps"], **state["result"]}
+
+
+class FusionRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    question: str = Field(min_length=1, max_length=1000, description="用于本地检索、统一排序和问答的完整问题")
+    web_query: str = Field(min_length=1, max_length=400, description="单独填写的公开搜索词，仅此字段发给 Tavily")
+    document_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$", description="留空检索所有已入库文档")
+    top_k: int = Field(default=5, ge=2, le=8, strict=True, description="最多选几段，尽量保留两种来源")
+    confirm_search: bool = Field(default=False, strict=True, description="确认仅发送公开搜索词做一次基础搜索")
+
+
+class FusionConfirmation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    preview_id: str = Field(pattern=r"^[0-9a-f]{32}$", description="双来源预览返回的一次性编号，最长有效十五分钟")
+    confirm_cost: bool = Field(default=False, strict=True, description="确认把预览中的问题和编号资料发给 DeepSeek")
+
+
+class MultiFusionQuestion(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    question_id: int = Field(ge=1, le=3, strict=True, description="沿用拆题返回的原始题号，1 至 3")
+    question: str = Field(min_length=1, max_length=1000, description="完整问题，用于本地检索、排序和问答")
+    web_query: str = Field(min_length=1, max_length=400, description="仅此字段的公开搜索词会发给 Tavily")
+    document_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$", description="本题指定的本地文档；留空用请求级默认值")
+
+
+class MultiFusionRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    topic: str = Field(min_length=1, max_length=200, description="本轮研究主题")
+    questions: list[MultiFusionQuestion] = Field(min_length=3, max_length=3, description="固定三个问题，各自配对公开搜索词")
+    document_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$", description="三个问题共同默认的本地文档编号，可被题目单独覆盖")
+    top_k: int = Field(default=5, ge=2, le=8, strict=True, description="每题最多选几段，尽量保留两种来源")
+    confirm_search: bool = Field(default=False, strict=True, description="确认仅把去重后的公开搜索词发给 Tavily，同一词只搜一次")
+
+    @field_validator("questions")
+    @classmethod
+    def distinct_question_ids_and_text(cls, questions: list[MultiFusionQuestion]) -> list[MultiFusionQuestion]:
+        if len({item.question_id for item in questions}) != 3:
+            raise ValueError("三个问题的 question_id 必须各不相同")
+        seen = set()
+        for item in questions:
+            key = "".join(item.question.split()).casefold().rstrip("?？")
+            if not key or key in seen:
+                raise ValueError("问题不能为空或重复")
+            seen.add(key)
+        return questions
+
+
+@app.post("/research/fusion", summary="多来源检索与融合预览，默认不联网，始终不调用问答模型")
+async def fusion_preview(request: FusionRequest):
+    state = await workflow.ainvoke({
+        "topic": request.question, "fusion": True, "strategy": "rerank", "top_k": request.top_k,
+        "filter_document_id": request.document_id, "web_query": request.web_query,
+        "confirm_search": request.confirm_search,
+    })
+    return {"steps": state["steps"], **state["result"]}
+
+
+@app.post("/research/fusion/answer", summary="确认已预览的双来源资料，生成并校验回答，不再联网搜索")
+async def fusion_answer(request: FusionConfirmation):
+    state = await workflow.ainvoke({"topic": "确认融合回答", **request.model_dump()})
+    return {"steps": state["steps"], **state["result"]}
+
+
+@app.post("/research/multi-fusion", summary="多问题逐题融合预览：每题独立证据，同一公开词只搜一次，默认不联网")
+async def run_multi_fusion(request: MultiFusionRequest):
+    return await build_multi_fusion_preview(
+        request.topic, [item.model_dump() for item in request.questions], top_k=request.top_k,
+        confirm_search=request.confirm_search, document_id=request.document_id,
+    )
+
+
+@app.post("/research/multi-fusion/answer", summary="确认逐题预览后生成并校验回答，不再联网搜索")
+def multi_fusion_answer(request: FusionConfirmation):
+    return answer_multi_fusion(request.preview_id, request.confirm_cost)
+
+
+@app.get("/research/documents/{doc_id}/{asset}", summary="获取解析包、分块清单、向量清单或单张图片")
+def download_document_asset(doc_id: str, asset: str):
+    return document_asset(doc_id, asset)
