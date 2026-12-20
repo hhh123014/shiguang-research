@@ -4,7 +4,10 @@
     "question": "咖啡教学样本里，甲店拿铁的实付价是多少？",
     "should_answer": true,
     "expected_source_ids": [
-      "coffee-brief.pdf:price-table:甲店"
+      "28000fd8f82a45d6858953953d57f205-0003"
+    ],
+    "expected_answer_terms": [
+      "12"
     ]
   },
   {
@@ -12,7 +15,10 @@
     "question": "乙店拿铁的实付价是多少？",
     "should_answer": true,
     "expected_source_ids": [
-      "coffee-brief.pdf:price-table:乙店"
+      "28000fd8f82a45d6858953953d57f205-0004"
+    ],
+    "expected_answer_terms": [
+      "14"
     ]
   },
   {
@@ -20,31 +26,44 @@
     "question": "两家店的拿铁价格可以直接比较吗？",
     "should_answer": true,
     "expected_source_ids": [
-      "coffee-brief.pdf:comparison"
+      "28000fd8f82a45d6858953953d57f205-0001"
+    ],
+    "expected_answer_terms": [
+      "同城自提",
+      "同一规格"
     ]
   },
   {
     "case_id": "E04",
-    "question": "引用核对通过就说明事实已经核实了吗？",
+    "question": "甲店拿铁的标价是多少？",
     "should_answer": true,
     "expected_source_ids": [
-      "project:reference-check-boundary"
+      "28000fd8f82a45d6858953953d57f205-0003"
+    ],
+    "expected_answer_terms": [
+      "18"
     ]
   },
   {
     "case_id": "E05",
-    "question": "引用编号 [1] 在每一题里都指同一份资料吗？",
+    "question": "乙店拿铁的优惠金额是多少？",
     "should_answer": true,
     "expected_source_ids": [
-      "project:global-reference-id"
+      "28000fd8f82a45d6858953953d57f205-0004"
+    ],
+    "expected_answer_terms": [
+      "2"
     ]
   },
   {
     "case_id": "E06",
-    "question": "如果两段原文的价格冲突，程序会怎样处理？",
+    "question": "表中金额是真实市场数据吗？",
     "should_answer": true,
     "expected_source_ids": [
-      "project:conflict-keep-both"
+      "28000fd8f82a45d6858953953d57f205-0002"
+    ],
+    "expected_answer_terms": [
+      "虚构"
     ]
   }
 ]
