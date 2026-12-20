@@ -12,7 +12,7 @@ import human_review_graph
 import observability
 import usage_ledger
 import report_output
-from integrated_report import run_integrated_report
+from integrated_report import run_integrated_report, resume_integrated_report
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from deepseek_client import MODEL, build_messages, generate_plan
@@ -513,13 +513,13 @@ class IntegratedReportRequest(BaseModel):
     top_k: int = Field(default=5, ge=2, le=8, strict=True)
     web_query: str | None = Field(default=None, max_length=400)
     document_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    require_approval: bool = Field(default=False, strict=True)
 
 
 @app.post("/research/report/full", summary="一体化研报工作流：一个入口从主题自动拆题、搜索、大纲、逐节生成并保存任务")
 async def integrated_report_workflow(request: IntegratedReportRequest):
     return await run_integrated_report(request.topic, confirm_cost=request.confirm_cost, confirm_search=request.confirm_search,
-                                       top_k=request.top_k, web_query=request.web_query, document_id=request.document_id)
-
+                                       top_k=request.top_k, web_query=request.web_query, document_id=request.document_id, require_approval=request.require_approval)
 
 
 class ReviewGraphStartRequest(BaseModel):
@@ -589,3 +589,13 @@ def usage_summary():
 @app.get("/health", summary="容器健康检查：进程活着就返回 ok")
 def health_check():
     return {"status": "ok", "service": "shiguang-report"}
+
+
+@app.post("/research/report/full/approvals/{thread_id}/resume", summary="一体化审批恢复：approve 后从已存大纲续跑逐节生成，reject 终止，edit 改稿后再暂停")
+def resume_integrated_approval(thread_id: str, request: ReviewGraphResumeRequest):
+    try:
+        return resume_integrated_report(thread_id, request.decision, request.feedback, request.draft)
+    except KeyError:
+        raise HTTPException(404, "没有这个 thread_id。") from None
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None

@@ -9,6 +9,7 @@ from multi_fusion import build_multi_fusion_preview
 from question_plan import QuestionPlan
 from reporting import generate_report, report_outline_from_preview
 import task_store
+import human_review_graph
 
 
 def preview_text(topic: str) -> dict:
@@ -18,7 +19,8 @@ def preview_text(topic: str) -> dict:
 
 
 async def run_integrated_report(topic: str, *, confirm_cost: bool = False, confirm_search: bool = False,
-                               top_k: int = 5, web_query: str | None = None, document_id: str | None = None) -> dict:
+                               top_k: int = 5, web_query: str | None = None, document_id: str | None = None,
+                               require_approval: bool = False) -> dict:
     """只有两个确认都为 true 才真正运行；否则原样返回预览，零外部调用。"""
     if not (confirm_cost and confirm_search):
         return preview_text(topic)
@@ -43,6 +45,15 @@ async def run_integrated_report(topic: str, *, confirm_cost: bool = False, confi
     task = task_store.STORE.create_task(topic); task_id = task["task_id"]
     outline = report_outline_from_preview(multi["preview_id"])
     task_store.STORE.save_outline(task_id, dict(outline, kind="report_outline"))
+    if require_approval:
+        import json as _json
+        draft = _json.dumps({"title": outline.get("title", ""), "sections": [{"section_id": s.get("section_id"), "title": s.get("title")} for s in outline.get("sections", [])]}, ensure_ascii=False)
+        review = human_review_graph.start_review(topic, draft=draft, task_id=task_id)
+        task_store.STORE.set_approval_pending(task_id, review["thread_id"])
+        steps.append("LangGraph 人工审批：interrupt 停在 human_gate，等 Command(resume) 决定")
+        return {"preview": False, "status": "awaiting_approval", "topic": topic, "task_id": task_id,
+                "report_id": outline["report_id"], "title": outline["title"], "thread_id": review["thread_id"],
+                "is_interrupted": True, "interrupt": review.get("interrupt"), "steps": steps}
     gate = task_store.STORE.begin_report_generate(task_id)
     if not gate["allowed"]:
         raise HTTPException(409, gate.get("message", "任务不能继续。"))
@@ -63,3 +74,37 @@ async def run_integrated_report(topic: str, *, confirm_cost: bool = False, confi
 
 def integrated_task_view(task_id: str) -> dict:
     return task_store.STORE.get_task(task_id)
+
+
+def resume_integrated_report(thread_id: str, decision: str, feedback: str = "", draft: str | None = None) -> dict:
+    """人工审批图的 Command(resume) 之后，approve 才把原 task 从大纲续到逐节生成。"""
+    state = human_review_graph.get_review(thread_id)
+    values = state.get("values", {}); task_id = values.get("task_id")
+    if not task_id: raise HTTPException(409, "这个审批线程没有关联的一体化任务。")
+    task = task_store.STORE.get_task(task_id)
+    if decision == "edit":
+        if draft is None: raise HTTPException(422, "改稿必须带 draft。")
+        human_review_graph.resume_review(thread_id, {"decision": "edit", "draft": draft, "feedback": feedback})
+        return {"status": "awaiting_approval", "task_id": task_id, "thread_id": thread_id, "is_interrupted": True}
+    if decision == "reject":
+        human_review_graph.resume_review(thread_id, {"decision": "reject", "feedback": feedback})
+        task_store.STORE.record_approval_decision(task_id, "rejected")
+        return {"status": "rejected", "task_id": task_id, "thread_id": thread_id}
+    if decision != "approve": raise HTTPException(422, "decision 只能是 approve、reject 或 edit。")
+    rr = human_review_graph.resume_review(thread_id, {"decision": "approve", "feedback": feedback})
+    if rr.get("status") != "completed": raise HTTPException(409, "审批图未完成，不能继续生成。")
+    task_store.STORE.record_approval_decision(task_id, "approved")
+    task = task_store.STORE.get_task(task_id)
+    if task["status"] == "completed" or "report_generate" in task["state"].get("completed_steps", []):
+        return {"status": "completed", "task_id": task_id, "already_completed": True, "result": task["state"].get("result")}
+    gate = task_store.STORE.begin_report_generate(task_id)
+    if not gate["allowed"]: raise HTTPException(409, gate.get("message", "任务不能继续。"))
+    try:
+        from fusion import save_preview
+        snapshot = dict(task["state"]["outline"], kind="report_outline")
+        result = generate_report(save_preview(snapshot), True)
+    except Exception:
+        task_store.STORE.mark_report_unknown(task_id, "一体化审批后逐节生成异常")
+        raise
+    task_store.STORE.complete_report_generate(task_id, result)
+    return {"status": result.get("status"), "task_id": task_id, "already_completed": False, "result": result}

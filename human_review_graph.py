@@ -14,6 +14,7 @@ CHECKPOINT_DB = Path(os.environ.get("SHIGUANG_LANGGRAPH_CHECKPOINTS") or (Path(_
 
 
 class ReviewState(TypedDict, total=False):
+    task_id: str
     topic: str
     draft: str
     status: str
@@ -76,9 +77,9 @@ def _view(thread_id: str):
             "interrupt": state.interrupts[0].value if state.interrupts else None}
 
 
-def start_review(topic: str, draft: str | None = None) -> dict:
+def start_review(topic: str, draft: str | None = None, task_id: str | None = None) -> dict:
     thread_id = secrets.token_hex(16); cfg = {"configurable": {"thread_id": thread_id}}
-    get_graph().invoke({"topic": topic, "draft": draft or f"{topic} 的研报草稿", "status": "new", "decision": "", "feedback": "", "round": 0}, cfg)
+    get_graph().invoke({"topic": topic, "task_id": task_id or "", "draft": draft or f"{topic} 的研报草稿", "status": "new", "decision": "", "feedback": "", "round": 0}, cfg)
     _save_checkpoint()
     return _view(thread_id)
 

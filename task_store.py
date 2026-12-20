@@ -163,6 +163,29 @@ class TaskStore:
         return {"task_id": task_id, "status": task["status"], "action": "continue", "next_step": "save_outline", "message": "任务已创建，还需要保存大纲快照。"}
 
 
+    def set_approval_pending(self, task_id: str, thread_id: str) -> dict:
+        """记下 LangGraph 人工审批 thread，任务停在 awaiting_approval，不调用模型。"""
+        with contextlib.closing(sqlite3.connect(self.path)) as conn:
+            conn.execute("BEGIN IMMEDIATE"); task = self._row(conn, task_id); state = task["state"]
+            state["approval"] = {"thread_id": thread_id, "status": "pending"}
+            conn.execute("UPDATE research_tasks SET status=?, stage=?, updated_at=?, data=? WHERE task_id=?",
+                         ("awaiting_approval", "awaiting_approval", now(), json.dumps(state, ensure_ascii=False), task_id))
+            self._event(conn, task_id, "approval_requested", {"thread_id": thread_id}); conn.commit()
+        return self.get_task(task_id)
+
+    def record_approval_decision(self, task_id: str, decision: str) -> dict:
+        """approved 把任务恢复 active 可继续；rejected 终结为 rejected。"""
+        if decision not in ("approved", "rejected"): raise ValueError("decision must be approved/rejected")
+        with contextlib.closing(sqlite3.connect(self.path)) as conn:
+            conn.execute("BEGIN IMMEDIATE"); task = self._row(conn, task_id); state = task["state"]
+            a = state.setdefault("approval", {}); a["status"] = decision
+            if decision == "approved": status, stage = "active", "outline_ready"
+            else: status, stage = "rejected", "approval_rejected"
+            conn.execute("UPDATE research_tasks SET status=?, stage=?, updated_at=?, data=? WHERE task_id=?",
+                         (status, stage, now(), json.dumps(state, ensure_ascii=False), task_id))
+            self._event(conn, task_id, "approval_decided", {"decision": decision}); conn.commit()
+        return self.get_task(task_id)
+
 STORE = TaskStore()
 
 
