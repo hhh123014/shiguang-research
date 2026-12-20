@@ -21,7 +21,7 @@ RULES = (
     "需要两行数据时分成两个摘录。text 中不写引用编号、网址、文件名或页码，由程序添加。"
     "只返回 JSON，至多三条简洁结论，每条最多三个摘录。格式示例："
     '{"complete":true,"claims":[{"text":"有依据的结论。","evidence":[{"id":1,"quote":"连续原文"}]}]}。'
-    '只能回答部分问题时 complete 为 false。完全没有依据时返回 {"complete":false,"claims":[]}。'
+    '只能回答部分问题时 complete 为 false，并在 gaps 用不超过三条短句说明缺少哪方面的资料；完整为 true 时 gaps 为 []。完全没有依据时返回 {"complete":false,"claims":[],"gaps":["缺少资料"]}。'
 )
 ANSWER_PROMPT = ChatPromptTemplate.from_messages([("system", "{rules}"), ("human", "{payload}")])
 
@@ -43,6 +43,7 @@ class Claim(StrictObject):
 class Answer(StrictObject):
     complete: bool
     claims: list[Claim] = Field(max_length=3)
+    gaps: list[str] = Field(default_factory=list, max_length=3)
 
 
 class NumberedClaim(Claim):
@@ -52,6 +53,7 @@ class NumberedClaim(Claim):
 class NumberedAnswer(StrictObject):
     complete: bool
     claims: list[NumberedClaim] = Field(max_length=3)
+    gaps: list[str] = Field(default_factory=list, max_length=3)
 
 
 def question_parts(question: str) -> list[str]:
@@ -148,14 +150,16 @@ def checked_answer(content: str, sources: list[dict], *, fusion_question: str = 
             502, "回答结构、引用编号或原文摘录未通过校验，未展示模型原文，未自动重试。"
         ) from None
 
+    gaps = [str(x).strip() for x in getattr(answer, "gaps", []) if str(x).strip()][:3] if not answer.complete else []
     status = "answered" if answer.complete else "partial" if lines else "insufficient"
     if not answer.complete:
         lines.append("其余问题缺少足够资料，暂时无法判断。" if lines else INSUFFICIENT)
+        if gaps: lines.append("缺少的方面：" + "；".join(gaps))
     missing = [i for i in range(1, len(parts) + 1) if i not in covered]
     if missing and cited:
         status = "partial"
         lines.append("未能按编号核对的小问有 " + "、".join(map(str, missing)) + "，请人工检查。")
-    result = {"status": status, "answer": "\n".join(lines), "citations": list(cited.values())}
+    result = {"status": status, "answer": "\n".join(lines), "citations": list(cited.values()), "missing_aspects": gaps}
     if parts:
         result["unverified_parts"] = missing
     return result

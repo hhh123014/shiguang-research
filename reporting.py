@@ -231,6 +231,8 @@ def _render_markdown(report: dict) -> str:
             lines += [f"- {point}" for point in points]
             if notes:
                 lines += ["", "> " + " ".join(notes)]
+            if section.get("missing_aspects"):
+                lines += ["", "> 缺少的方面：" + "；".join(section["missing_aspects"])]
         else:
             lines.append("> " + str(section.get("answer") or INSUFFICIENT))
         if section.get("warnings"):
