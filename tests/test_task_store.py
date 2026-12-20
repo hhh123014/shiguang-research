@@ -122,3 +122,7 @@ class TaskStoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(blocked.status_code, 409); self.assertIn("核对用量", blocked.text)
         ack = await self.client.post(f"/research/tasks/{tid}/usage-check", json={"outcome": "not_executed", "note": "控制台无记录"})
         self.assertEqual(ack.json()["status"], "active")
+        other2 = self.store.create_task("格式异常任务")["task_id"]; self.store.save_outline(other2, dict(outline(), kind="report_outline"))
+        with patch("reporting.generate_answer", side_effect=__import__("fastapi").HTTPException(502, "DeepSeek 返回的内容为空或格式异常。")):
+            r2 = await self.client.post(f"/research/tasks/{other2}/resume", json={"confirm_cost": True})
+        self.assertEqual(r2.json()["status"], "completed"); self.assertEqual(self.store.get_task(other2)["status"], "completed")

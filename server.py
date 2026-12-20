@@ -345,7 +345,8 @@ def resume_research_task(task_id: str, request: TaskResumeRequest):
     except Exception as exc:
         task_store.STORE.mark_report_unknown(task_id, str(exc))
         raise HTTPException(502, "继续生成时外部调用结果不明，请先核对用量，不要自动重试。") from None
-    uncertain = any(section.get("status") == "failed" and any("模型调用失败" in w for w in section.get("warnings", [])) for section in result.get("sections", []))
+    model_warnings = [w for section in result.get("sections", []) for w in section.get("warnings", []) if "模型调用失败" in w]
+    uncertain = any(("超时" in w or "无法连接" in w) for w in model_warnings)
     if uncertain:
         task_store.STORE.mark_report_unknown(task_id, "模型调用失败，结果可能已产生用量，请核对。")
         return {"task_id": task_id, "status": "awaiting_usage_check", "action": "check_usage_first", "result": result}
