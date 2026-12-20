@@ -14,7 +14,7 @@ class PlanTests(unittest.IsolatedAsyncioTestCase):
         transport = httpx2.ASGITransport(app=app)
         self.client = httpx2.AsyncClient(transport=transport, base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
-        self.key = self.enterContext(patch("deepseek_client.read_api_key", return_value="test-only"))
+        self.key = self.enterContext(patch("backend.clients.deepseek_client.read_api_key", return_value="test-only"))
         self.send = self.enterContext(patch.object(httpx2.HTTPTransport, "handle_request"))
         self.body = {"topic": "  咖啡价格  ", "confirm_cost": True}
 

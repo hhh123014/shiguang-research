@@ -116,10 +116,10 @@ function QualityView() {
   if (!data) return <section><h1>质量评估</h1><p className="muted">加载中...</p></section>
   const r = data.retrieval, g = data.generation
   const kpis = [['前1名命中', Math.round(r.hit_rate_at_1 * 100) + '%'], ['有回答率', Math.round(g.answered_rate * 100) + '%'], ['标准词全对', Math.round(g.answer_accuracy * 100) + '%'], ['引用支持率', Math.round(g.citation_support_rate * 100) + '%'], ['检索均耗时', r.avg_latency_ms + ' ms'], ['生成均耗时', g.avg_latency_ms + ' ms'], ['总令牌', g.total_tokens], ['题数', r.case_count]]
-  return <section><h1>质量评估</h1><p className="sub">六道咖啡教学题的真实检索与生成指标。只是同文档直查题的小基线，不代表开放域质量。</p>
+  return <section><h1>质量评估</h1><p className="sub">下列指标来自第 26 步的 6 道教学题。下方题库已扩充，这组历史成绩只适用于当时的 6 道题。</p>
     <div className="kpis">{kpis.map(([k, v]) => <div className="kpi" key={k}><b>{v}</b><small>{k}</small></div>)}</div>
     <div className="card"><h2>实验说明</h2><p className="muted">六题来自咖啡教学样本；检索为真实本地 BGE-M3+Milvus 重排，生成为获授权的 6 次真实 DeepSeek 调用。</p><p className="muted">{data.notes.join('　')}</p></div>
-    <div className="card"><h2>固定六题</h2><ol>{questions.map((q) => <li key={q.case_id}><b>{q.case_id}</b>　{q.question}</li>)}</ol></div>
+    <div className="card"><h2>当前检索题库（{questions.length} 题）</h2><ol>{questions.map((q) => <li key={q.case_id}><b>{q.case_id}</b>　{q.question}</li>)}</ol></div>
     {usage && <div className="card"><h2>调用费用统计（本机账本）</h2><div className="kpis"><div className="kpi"><b>{usage.summary.deepseek_calls}</b><small>DeepSeek 调用</small></div><div className="kpi"><b>{usage.summary.total_tokens}</b><small>总令牌</small></div><div className="kpi"><b>¥{usage.summary.estimated_cost_cny}</b><small>估算费用（不是账单）</small></div><div className="kpi"><b>{usage.summary.tavily_calls}</b><small>Tavily 搜索次数</small></div></div><p className="muted">{usage.summary.pricing}</p></div>}
   </section>
 }

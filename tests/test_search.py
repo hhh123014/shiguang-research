@@ -9,7 +9,7 @@ import httpx
 import httpx2
 
 from server import app
-from source_dedup import page_key
+from backend.retrieval.source_dedup import page_key
 
 
 def page(title="同城菜单", url="https://example.org/menu"):
@@ -27,9 +27,9 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
         transport = httpx2.ASGITransport(app=app)
         self.client = httpx2.AsyncClient(transport=transport, base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
-        self.key = self.enterContext(patch("tavily_client.read_search_key", return_value="test-only"))
+        self.key = self.enterContext(patch("backend.clients.tavily_client.read_search_key", return_value="test-only"))
         self.send = self.enterContext(patch.object(httpx.AsyncClient, "send"))
-        self.model = self.enterContext(patch("research_workflow.generate_plan"))
+        self.model = self.enterContext(patch("backend.workflows.research_workflow.generate_plan"))
         self.items = [{"question": q, "suggested_source": "菜单"} for q in ["标价？", "券后价？", "配送费？"]]
         self.model.return_value = {
             "plan": json.dumps({"items": self.items}), "model": "offline", "usage": {"total_tokens": 51},

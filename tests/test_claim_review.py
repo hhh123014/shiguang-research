@@ -6,8 +6,8 @@ from unittest.mock import patch
 
 import httpx2
 
-from claim_review import review_report
-from fusion import save_preview
+from backend.reports.claim_review import review_report
+from backend.retrieval.fusion import save_preview
 from server import app
 
 
@@ -27,7 +27,7 @@ class ClaimReviewTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
-        self.enterContext(patch("fusion._previews", {}))
+        self.enterContext(patch("backend.retrieval.fusion._previews", {}))
 
     def categories(self, data, index=0):
         return {check["category"] for check in data["items"][index]["checks"]}
@@ -97,7 +97,7 @@ class ClaimReviewTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_report_generation_attaches_review_and_review_id(self):
         # 最小报告快照：只需一节，避免重复搭建整套报告数据。
-        from reporting import build_report_outline
+        from backend.reports.reporting import build_report_outline
         snap = report(section("S1", "今年活动价 10 元。 [1]", [cite(1, "活动价 10 元。")]), section("S2", "甲店实付 12 元。 [1]", [cite(1, "甲店实付 12 元。")]), section("S3", "乙店实付 14 元。 [1]", [cite(1, "乙店实付 14 元。")]))
         outline = build_report_outline({"topic": "咖啡价格对比", "questions": [
             {"question_id": 1, "question": "甲店价格？", "status": "preview", "sources": [{"id": 1, "kind": "local", "text": "甲店实付 12 元。", "origins": [{"kind": "local", "document_id": "a" * 32, "chunk_id": "a" * 32 + "-0001"}]}]},
@@ -105,8 +105,8 @@ class ClaimReviewTests(unittest.IsolatedAsyncioTestCase):
             {"question_id": 3, "question": "能比较吗？", "status": "preview", "sources": [{"id": 1, "kind": "local", "text": "两店同规格。", "origins": [{"kind": "local", "document_id": "a" * 32, "chunk_id": "a" * 32 + "-0003"}]}]},
         ]})
         rid = save_preview({"kind": "report_outline", **outline})
-        from reporting import generate_report
-        with patch("reporting.generate_answer", side_effect=lambda values: {"content": json.dumps({"complete": True, "claims": [{"text": "今年活动价 10 元。", "evidence": [{"id": 1, "quote": json.loads(values["payload"])["sources"][0]["text"]}]}]}, ensure_ascii=False), "usage": {}}):
+        from backend.reports.reporting import generate_report
+        with patch("backend.reports.reporting.generate_answer", side_effect=lambda values: {"content": json.dumps({"complete": True, "claims": [{"text": "今年活动价 10 元。", "evidence": [{"id": 1, "quote": json.loads(values["payload"])["sources"][0]["text"]}]}]}, ensure_ascii=False), "usage": {}}):
             result = generate_report(rid, True)
         self.assertIn("claim_review", result)
         self.assertIn("review_id", result)

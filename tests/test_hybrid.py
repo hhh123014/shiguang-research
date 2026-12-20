@@ -6,8 +6,8 @@ from unittest.mock import patch
 
 import httpx2
 
-from keyword_search import fuse, keyword_search, terms
-from reranking import ranking_text, rerank
+from backend.retrieval.keyword_search import fuse, keyword_search, terms
+from backend.retrieval.reranking import ranking_text, rerank
 from server import app
 
 DOC = "c" * 32
@@ -29,7 +29,7 @@ class RankingTests(unittest.TestCase):
         original = "经营数据（万元）\n| 区域 | 营收 | 成本 |\n| :--- | --- | ---: |\n| 西区 | 20 | 8 |"
         table = row(4, original, "table")
         self.assertEqual(ranking_text(table), "经营数据（万元）。西区，营收为20，成本为8")
-        with patch("reranking.relevance", return_value=1.0) as model:
+        with patch("backend.retrieval.reranking.relevance", return_value=1.0) as model:
             hit = rerank("西区成本是多少", [table], 1)[0]
         model.assert_called_once_with("西区成本是多少", ranking_text(table))
         self.assertEqual(hit["text"], original)
@@ -56,7 +56,7 @@ class RankingTests(unittest.TestCase):
         self.assertNotIn("fusion_score", DENSE[0])
 
     def test_rerank_preserves_text_and_ties(self):
-        with patch("reranking.relevance", return_value=-1):
+        with patch("backend.retrieval.reranking.relevance", return_value=-1):
             ranked = rerank("来源", [SOURCE, PRICE], 2)
         self.assertEqual([r["text"] for r in ranked], [SOURCE["text"], PRICE["text"]])
         self.assertNotIn("score", SOURCE)
@@ -68,13 +68,13 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
         self.client = httpx2.AsyncClient(transport=transport, base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
         self.body = {"question": "甲店实付多少", "document_id": DOC, "top_k": 1}
-        self.encode = self.enterContext(patch("research_workflow.encode_text", return_value=[1.0]))
-        self.vector = self.enterContext(patch("research_workflow.search_vectors", return_value=DENSE))
+        self.encode = self.enterContext(patch("backend.workflows.research_workflow.encode_text", return_value=[1.0]))
+        self.vector = self.enterContext(patch("backend.workflows.research_workflow.search_vectors", return_value=DENSE))
         self.read = self.enterContext(patch(
-            "research_workflow.read_search_corpus", return_value=[CAPTION, SOURCE, PRICE]))
+            "backend.workflows.research_workflow.read_search_corpus", return_value=[CAPTION, SOURCE, PRICE]))
         self.score = self.enterContext(patch(
-            "reranking.relevance", side_effect=lambda q, text: 3.0 if "12.00" in text else -2.0))
-        self.generate = self.enterContext(patch("research_workflow.generate_answer"))
+            "backend.retrieval.reranking.relevance", side_effect=lambda q, text: 3.0 if "12.00" in text else -2.0))
+        self.generate = self.enterContext(patch("backend.workflows.research_workflow.generate_answer"))
 
     async def test_default_finds_keyword_only_hit_before_final_cutoff(self):
         response = await self.client.post("/research/retrieve", json=self.body)

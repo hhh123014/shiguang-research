@@ -5,26 +5,21 @@ from typing import Literal
 from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
-
-import charts
-import evaluation
-import human_review_graph
-import observability
-import usage_ledger
-import report_output
-from integrated_report import run_integrated_report, resume_integrated_report
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from deepseek_client import MODEL, build_messages, generate_plan
-from claim_review import take_claim_review
-import task_store
-from task_store import TaskNotFound
-import revision
-from multi_fusion import answer_multi_fusion, build_multi_fusion_preview
-from reporting import generate_report, report_outline_from_preview
-from document_parser import MAX_BYTES, document_asset
-from research_workflow import RetrievalStrategy, WorkflowMode, workflow
-from text_chunking import DEFAULT_SIZE
+from backend.clients.deepseek_client import MODEL, build_messages, generate_plan
+from backend.evaluation import evaluation
+from backend.knowledge.document_parser import MAX_BYTES, document_asset
+from backend.knowledge.text_chunking import DEFAULT_SIZE
+from backend.reports import charts, report_output
+from backend.reports.claim_review import take_claim_review
+from backend.reports.reporting import generate_report, report_outline_from_preview
+from backend.retrieval.multi_fusion import answer_multi_fusion, build_multi_fusion_preview
+from backend.storage import observability, revision, task_store, usage_ledger
+from backend.storage.task_store import TaskNotFound
+from backend.workflows import human_review_graph
+from backend.workflows.integrated_report import run_integrated_report, resume_integrated_report
+from backend.workflows.research_workflow import RetrievalStrategy, WorkflowMode, workflow
 
 app = FastAPI(
     title="拾光研报",
@@ -349,8 +344,8 @@ def resume_research_task(task_id: str, request: TaskResumeRequest):
         raise HTTPException(409, gate["message"])
     try:
         snapshot = dict(task["state"]["outline"], kind="report_outline")
-        from fusion import save_preview
-        from reporting import generate_report
+        from backend.retrieval.fusion import save_preview
+        from backend.reports.reporting import generate_report
         new_report_id = save_preview(snapshot)
         result = generate_report(new_report_id, True)
     except Exception as exc:
@@ -469,7 +464,7 @@ def evaluate_question_set(request: EvaluationRequest):
         raise HTTPException(422, str(exc)) from None
 
 
-@app.get("/research/evaluations/question-set", summary="查看固定六题评估问题集（题目与预期出处标识）")
+@app.get("/research/evaluations/question-set", summary="查看当前评估问题集（题目与预期出处标识）")
 def evaluation_question_set():
     return {"items": evaluation.load_fixed_set()}
 
@@ -492,7 +487,7 @@ class ReportChartRequest(BaseModel):
 def add_report_chart(task_id: str, request: ReportChartRequest):
     task = _get_task_or_404(task_id); result = task["state"].get("result")
     if not result: raise HTTPException(409, "任务还没有生成的报告。")
-    from reporting import _render_markdown
+    from backend.reports.reporting import _render_markdown
     try:
         chart = charts.add_chart(result, request.model_dump())
     except charts.ChartError as exc:
@@ -565,6 +560,8 @@ def resume_review_graph(thread_id: str, request: ReviewGraphResumeRequest):
 
 FRONTEND_FILE = Path(__file__).with_name("frontend") / "dist" / "index.html"
 EVALUATION_EXPERIMENT_FILE = Path(__file__).with_name("reports") / "quality-experiment.json"
+if not EVALUATION_EXPERIMENT_FILE.exists():
+    EVALUATION_EXPERIMENT_FILE = Path(evaluation.__file__).with_name("quality-experiment.json")
 
 
 @app.get("/", include_in_schema=False)

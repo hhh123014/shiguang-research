@@ -9,7 +9,7 @@ from unittest.mock import patch
 import httpx2
 from fastapi import HTTPException
 
-import fusion
+from backend.retrieval import fusion
 from server import app
 
 DOC = "d" * 32
@@ -37,14 +37,14 @@ class MultiFusionTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
-        self.enterContext(patch("fusion._previews", {}))
+        self.enterContext(patch("backend.retrieval.fusion._previews", {}))
         self.vectors = {item["question"]: [float(i + 1)] for i, item in enumerate(QUESTIONS)}
-        self.encode = self.enterContext(patch("multi_fusion.encode_text", side_effect=self.vector_for))
-        self.search_vectors = self.enterContext(patch("multi_fusion.search_vectors", side_effect=self.local_for))
-        self.corpus = self.enterContext(patch("multi_fusion.read_search_corpus", return_value=[]))
-        self.search = self.enterContext(patch("multi_fusion.search_questions", side_effect=self.fake_search))
-        self.rank = self.enterContext(patch("reranking.relevance", return_value=1.0))
-        self.model = self.enterContext(patch("multi_fusion.generate_answer", side_effect=self.valid_model))
+        self.encode = self.enterContext(patch("backend.retrieval.multi_fusion.encode_text", side_effect=self.vector_for))
+        self.search_vectors = self.enterContext(patch("backend.retrieval.multi_fusion.search_vectors", side_effect=self.local_for))
+        self.corpus = self.enterContext(patch("backend.retrieval.multi_fusion.read_search_corpus", return_value=[]))
+        self.search = self.enterContext(patch("backend.retrieval.multi_fusion.search_questions", side_effect=self.fake_search))
+        self.rank = self.enterContext(patch("backend.retrieval.reranking.relevance", return_value=1.0))
+        self.model = self.enterContext(patch("backend.retrieval.multi_fusion.generate_answer", side_effect=self.valid_model))
         self.web_map = {
             "咖啡 价格": [page("https://example.org/price", "甲店活动价 10.00 元。")],
             "咖啡 活动": [page("https://example.org/activity", "乙店活动价 14.00 元。")],
@@ -175,7 +175,7 @@ class MultiFusionTests(unittest.IsolatedAsyncioTestCase):
     async def test_local_failure_is_isolated_and_reported(self):
         def enc(text, label):
             if text == QUESTIONS[1]["question"]:
-                raise RuntimeError("本地模型加载失败，请运行 prepare_bge.py。")
+                raise RuntimeError("本地模型加载失败，请运行 python -m backend.models.prepare_bge。")
             return self.vectors[text]
         self.encode.side_effect = enc
         data = (await self.preview()).json()
@@ -321,6 +321,6 @@ class MultiFusionTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(c["question_id"] == 2 for c in answer["questions"][2]["citations"]))
 
     def test_query_key_normalizes_width_case_and_whitespace(self):
-        from multi_fusion import query_key
+        from backend.retrieval.multi_fusion import query_key
         self.assertEqual(query_key("  Ｃｏｆｆｅｅ   PRICE "), query_key("coffee price"))
 

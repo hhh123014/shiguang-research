@@ -7,12 +7,12 @@ from unittest.mock import patch
 
 import httpx2
 
-import charts
-import report_output
-import reporting
-import task_store
+from backend.reports import charts
+from backend.reports import report_output
+from backend.reports import reporting
+from backend.storage import task_store
 from server import app
-from task_store import TaskStore
+from backend.storage.task_store import TaskStore
 
 QUOTE = "经典拿铁方面，库迪零售价11.9元略低于瑞幸12.9元"
 
@@ -36,7 +36,7 @@ class ChartTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.path = os.path.join(self.tmp.name, "tasks.sqlite3"); self.store = TaskStore(self.path)
-        self.enterContext(patch("task_store.STORE", self.store)); self.enterContext(patch("fusion._previews", {}))
+        self.enterContext(patch("backend.storage.task_store.STORE", self.store)); self.enterContext(patch("backend.retrieval.fusion._previews", {}))
         self.client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
         self.tid = self.store.create_task("咖啡价格报告")["task_id"]; self.store.update_result(self.tid, sample_report())

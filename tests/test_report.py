@@ -9,9 +9,10 @@ from unittest.mock import patch
 import httpx2
 from fastapi import HTTPException
 
-import reporting
-from fusion import save_preview
-from reporting import build_reference_registry, build_report_outline
+from backend.reports import reporting
+from backend.retrieval import fusion
+from backend.retrieval.fusion import save_preview
+from backend.reports.reporting import build_reference_registry, build_report_outline
 from server import app
 
 DOC = "f" * 32
@@ -43,8 +44,8 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
-        self.enterContext(patch("fusion._previews", {}))
-        self.model = self.enterContext(patch("reporting.generate_answer", side_effect=self.valid_model))
+        self.enterContext(patch("backend.retrieval.fusion._previews", {}))
+        self.model = self.enterContext(patch("backend.reports.reporting.generate_answer", side_effect=self.valid_model))
 
     def valid_model(self, values):
         payload = json.loads(values["payload"])
@@ -117,7 +118,7 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
         rid = self.save_report()
         wrong = await self.client.post("/research/report/outline", json={"preview_id": rid})
         self.assertEqual(wrong.status_code, 410)
-        self.assertIn(rid, __import__("fusion")._previews)
+        self.assertIn(rid, fusion._previews)
         self.assertEqual((await self.generate(rid, confirm_cost=False)).status_code, 422)
         ok = await self.generate(rid, confirm_cost=True)
         self.assertEqual(ok.status_code, 200, ok.text)

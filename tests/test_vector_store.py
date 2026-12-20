@@ -9,9 +9,9 @@ from unittest.mock import patch
 import httpx2
 from milvus_lite.server_manager import server_manager_instance
 
-import vector_store
+from backend.knowledge import vector_store
 from server import app
-from text_embedding import DIMENSION, MODEL, REVISION
+from backend.knowledge.text_embedding import DIMENSION, MODEL, REVISION
 
 FIRST = "a" * 32
 SECOND = "b" * 32
@@ -43,12 +43,12 @@ def close_test_database():
 class VectorTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(patch("document_parser.OUTPUT", self.folder))
-        self.enterContext(patch("vector_store.DATABASE", self.folder / "test.db"))
+        self.enterContext(patch("backend.knowledge.document_parser.OUTPUT", self.folder))
+        self.enterContext(patch("backend.knowledge.vector_store.DATABASE", self.folder / "test.db"))
         self.addCleanup(close_test_database)
-        self.model = self.enterContext(patch("research_workflow.generate_plan"))
-        self.search = self.enterContext(patch("research_workflow.search_questions"))
-        self.encode = self.enterContext(patch("research_workflow.encode_text", return_value=PRICE))
+        self.model = self.enterContext(patch("backend.workflows.research_workflow.generate_plan"))
+        self.search = self.enterContext(patch("backend.workflows.research_workflow.search_questions"))
+        self.encode = self.enterContext(patch("backend.workflows.research_workflow.encode_text", return_value=PRICE))
         self.client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
 
@@ -127,8 +127,8 @@ class VectorTests(unittest.IsolatedAsyncioTestCase):
     async def test_upload_all_five_steps(self):
         document = {"document_id": FIRST, "table_count": 0, "image_count": 0, "page_count": 1,
                     "pages_without_text": [], "blocks": [{"page": 1, "type": "text", "content": "咖啡售价"}]}
-        with patch("research_workflow.parse_pdf", return_value=document), \
-                patch("text_embedding.encode_text", return_value=PRICE):
+        with patch("backend.workflows.research_workflow.parse_pdf", return_value=document), \
+                patch("backend.knowledge.text_embedding.encode_text", return_value=PRICE):
             reply = await self.client.post(
                 "/research/documents", data={"index_vectors": "true"},
                 files={"file": ("咖啡.pdf", b"demo", "application/pdf")},

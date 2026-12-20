@@ -13,7 +13,7 @@ import httpx2
 from fastapi import HTTPException
 from pypdf import PdfWriter
 
-from document_parser import MAX_PAGES, check_pdf, run_mineru
+from backend.knowledge.document_parser import MAX_PAGES, check_pdf, run_mineru
 from server import app
 
 
@@ -32,10 +32,10 @@ class DocumentTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         folder = self.enterContext(tempfile.TemporaryDirectory())
         self.output = Path(folder)
-        self.enterContext(patch("document_parser.OUTPUT", self.output))
-        self.run = self.enterContext(patch("document_parser.run_mineru"))
-        self.model = self.enterContext(patch("research_workflow.generate_plan"))
-        self.search = self.enterContext(patch("research_workflow.search_questions"))
+        self.enterContext(patch("backend.knowledge.document_parser.OUTPUT", self.output))
+        self.run = self.enterContext(patch("backend.knowledge.document_parser.run_mineru"))
+        self.model = self.enterContext(patch("backend.workflows.research_workflow.generate_plan"))
+        self.search = self.enterContext(patch("backend.workflows.research_workflow.search_questions"))
         transport = httpx2.ASGITransport(app=app)
         self.client = httpx2.AsyncClient(transport=transport, base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
@@ -113,7 +113,7 @@ class DocumentTests(unittest.IsolatedAsyncioTestCase):
         self.run.assert_not_called()
 
     def test_size_limit(self):
-        with patch("document_parser.MAX_BYTES", 5), self.assertRaises(HTTPException) as error:
+        with patch("backend.knowledge.document_parser.MAX_BYTES", 5), self.assertRaises(HTTPException) as error:
             check_pdf(b"%PDF-too-big")
         self.assertEqual(error.exception.status_code, 413)
 
@@ -124,13 +124,13 @@ class DocumentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(list(self.output.iterdir()), [])
 
     async def test_busy_returns_429(self):
-        with patch("document_parser.LOCK") as lock:
+        with patch("backend.knowledge.document_parser.LOCK") as lock:
             lock.acquire.return_value = False
             self.assertEqual((await self.submit(blank_pdf())).status_code, 429)
         self.run.assert_not_called()
 
     def test_timeout_does_not_retry_or_leak_details(self):
-        with patch("document_parser.PYTHON", Path(__file__)), patch("subprocess.run") as command:
+        with patch("backend.knowledge.document_parser.PYTHON", Path(__file__)), patch("subprocess.run") as command:
             command.side_effect = subprocess.TimeoutExpired("private", 120)
             with self.assertRaises(HTTPException) as error:
                 run_mineru(Path("input.pdf"), Path("result.zip"))

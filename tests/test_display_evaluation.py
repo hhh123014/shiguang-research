@@ -8,12 +8,12 @@ from unittest.mock import patch
 
 import httpx2
 
-import evaluation
-import report_output
-import revision
-import task_store
+from backend.evaluation import evaluation
+from backend.reports import report_output
+from backend.storage import revision
+from backend.storage import task_store
 from server import app
-from task_store import TaskStore
+from backend.storage.task_store import TaskStore
 
 
 def make_result():
@@ -32,14 +32,14 @@ class DisplayEvaluationTests(unittest.IsolatedAsyncioTestCase):
         self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.path = os.path.join(self.tmp.name, "tasks.sqlite3"); self.store = TaskStore(self.path)
         self.book = revision.RevisionBook(self.path, self.store)
-        self.enterContext(patch("task_store.STORE", self.store)); self.enterContext(patch("revision.BOOK", self.book))
+        self.enterContext(patch("backend.storage.task_store.STORE", self.store)); self.enterContext(patch("backend.storage.revision.BOOK", self.book))
         self.client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
         self.tid = self.store.create_task("咖啡价格报告")["task_id"]; self.store.update_result(self.tid, make_result())
 
-    def test_fixed_set_has_six_unique_questions(self):
-        items = evaluation.load_fixed_set(); self.assertEqual(len(items), 6)
-        self.assertEqual(len({x["case_id"] for x in items}), 6)
+    def test_fixed_set_has_twenty_unique_questions(self):
+        items = evaluation.load_fixed_set(); self.assertEqual(len(items), 20)
+        self.assertEqual(len({x["case_id"] for x in items}), 20)
         self.assertTrue(all(x["question"] and x.get("expected_source_ids") for x in items))
 
     def test_evaluate_perfect_and_fields(self):
@@ -84,5 +84,5 @@ class DisplayEvaluationTests(unittest.IsolatedAsyncioTestCase):
         recs = [record("E01", ["a"], ["a"])]
         r = await self.client.post("/research/evaluations", json={"records": recs, "top_k": 3}); self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["hit_rate_at_1"], 1.0)
-        qs = await self.client.get("/research/evaluations/question-set"); self.assertEqual(len(qs.json()["items"]), 6)
+        qs = await self.client.get("/research/evaluations/question-set"); self.assertEqual(len(qs.json()["items"]), 20)
         self.assertEqual((await self.client.post("/research/evaluations", json={"records": []})).status_code, 422)

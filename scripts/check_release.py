@@ -8,11 +8,16 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 FORBIDDEN_PARTS = (".venv/", ".venv-mineru/", ".models/", ".mineru/", "output/parsed/", "output/milvus/",
                    "tmp/", ".idea/", ".codex/", "__pycache__/")
-FORBIDDEN_NAMES = {".env"}
+FORBIDDEN_NAMES = {".env", "backend/README.md", "requests.http", "RELEASE_CHECKLIST.md"}
+LOCAL_ONLY = ("docs/", "reports/", "examples/", "output/")
 SECRET = re.compile(r"(?:sk-[A-Za-z0-9]{20,}|tvly-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,})")
-REQUIRED = {"README.md", "server.py", "research_workflow.py", "multi_fusion.py", "requirements.txt",
-            "requirements-mineru.txt", ".env.example", ".gitignore", "requests.http",
-            "output/pdf/coffee-brief.pdf", "examples/demo_hybrid.py", "tests/test_multi_fusion.py"}
+REQUIRED = {"README.md", "server.py", "backend/paths.py",
+            "backend/workflows/research_workflow.py", "backend/retrieval/multi_fusion.py",
+            "backend/evaluation/evaluation_set.json", "requirements.txt",
+            "requirements-mineru.txt", ".env.example", ".gitignore", "frontend/dist/index.html",
+            "backend/evaluation/annual_evidence.json", "backend/evaluation/quality-experiment.json",
+            "tests/fixtures/strategy_comparison.json", "tests/fixtures/annual_retrieval.json",
+            "tests/test_multi_fusion.py"}
 
 def run(*args: str) -> list[str]:
     result = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=ROOT,
@@ -21,7 +26,9 @@ def run(*args: str) -> list[str]:
 
 def main() -> int:
     errors: list[str] = []
-    candidates = run("ls-files", "--cached", "--others", "--exclude-standard")
+    # 文件迁移后，旧路径可能仍在暂存区。按当前工作区检查，必需文件仍逐项核对。
+    deleted = set(run("ls-files", "--deleted"))
+    candidates = [p for p in run("ls-files", "--cached", "--others", "--exclude-standard") if p not in deleted]
     if not candidates:
         errors.append("找不到候选文件（需要从 Git 工作区运行）。")
     missing = sorted(REQUIRED - set(candidates))
@@ -30,7 +37,7 @@ def main() -> int:
     for name in candidates:
         path = ROOT / name
         low = name.replace("\\", "/")
-        if low in FORBIDDEN_NAMES or any(part in low for part in FORBIDDEN_PARTS):
+        if low.startswith(LOCAL_ONLY) or low in FORBIDDEN_NAMES or any(part in low for part in FORBIDDEN_PARTS):
             errors.append("不应上传：" + name)
         if not path.exists():
             errors.append("候选文件不存在：" + name)

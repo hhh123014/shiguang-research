@@ -7,11 +7,11 @@ from unittest.mock import patch
 
 import httpx2
 
-import task_store
-import revision
-from revision import RevisionBook, RevisionError, recheck_section
+from backend.storage import task_store
+from backend.storage import revision
+from backend.storage.revision import RevisionBook, RevisionError, recheck_section
 from server import app
-from task_store import TaskStore
+from backend.storage.task_store import TaskStore
 
 BASE = "甲店实付 12 元。 [1]"
 NEW = "甲店实付 12 元，到手价与标价一致。 [1]"
@@ -33,8 +33,8 @@ class RevisionTests(unittest.IsolatedAsyncioTestCase):
         self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.path = os.path.join(self.tmp.name, "tasks.sqlite3")
         self.store = TaskStore(self.path); self.book = RevisionBook(self.path, self.store)
-        self.enterContext(patch("task_store.STORE", self.store)); self.enterContext(patch("revision.BOOK", self.book))
-        self.enterContext(patch("fusion._previews", {}))
+        self.enterContext(patch("backend.storage.task_store.STORE", self.store)); self.enterContext(patch("backend.storage.revision.BOOK", self.book))
+        self.enterContext(patch("backend.retrieval.fusion._previews", {}))
         self.client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
         self.tid = self.store.create_task("咖啡价格对比")["task_id"]

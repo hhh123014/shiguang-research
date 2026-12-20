@@ -3,7 +3,7 @@
 import unittest
 from copy import deepcopy
 
-from text_chunking import clean_blocks, split_blocks
+from backend.knowledge.text_chunking import clean_blocks, split_blocks
 
 
 def block(text, page=1, kind="text", **extra):
@@ -93,10 +93,14 @@ class ChunkTests(unittest.TestCase):
         self.assertEqual(chunks(document(block("第1页"), block(" "), block("页眉", kind="header"))), [])
 
     def test_overlap_prefers_full_sentence_to_exact_length(self):
-        from examples.demo_chunking import SAMPLE
-
-        left, right = chunks(SAMPLE, overlap=16)
+        text = (
+            "这次比较两家门店的同款拿铁。两家都使用相同杯型。"
+            "甲店标价为 18 元。乙店标价为 16 元。甲店可用 6 元优惠券。"
+            "乙店可用 2 元优惠券。甲店实付 12 元。乙店实付 14 元。"
+            "所以甲店标价较高，实付反而较低。"
+        )
+        left, right = chunks(document(block(text)), overlap=16)
         bridge = "甲店可用 6 元优惠券。"
         self.assertTrue(left["text"].endswith(bridge))
         self.assertTrue(right["text"].startswith(bridge))
-        self.assertEqual(left["length"] + right["length"] - len(bridge), len(SAMPLE["blocks"][1]["content"]))
+        self.assertEqual(left["length"] + right["length"] - len(bridge), len(text))

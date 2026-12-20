@@ -11,7 +11,7 @@ import numpy as np
 from fastapi import HTTPException
 
 from server import app
-from text_embedding import DIMENSION, LOCK, MAX_TOKENS, cosine_similarity, encode_text
+from backend.knowledge.text_embedding import DIMENSION, LOCK, MAX_TOKENS, cosine_similarity, encode_text
 
 
 class MathTests(unittest.TestCase):
@@ -32,7 +32,7 @@ class MathTests(unittest.TestCase):
         hidden = np.ones((1, 3, DIMENSION))
         hidden[0, 0] = 0
         hidden[0, 0, :2] = [3, 4]
-        with patch("text_embedding.load_model", return_value=(tokenizer, session)):
+        with patch("backend.knowledge.text_embedding.load_model", return_value=(tokenizer, session)):
             session.run.return_value = [hidden]
             vector = encode_text("标价", "第一块")
             self.assertEqual(vector, [0.6, 0.8] + [0.0] * (DIMENSION - 2))
@@ -44,7 +44,7 @@ class MathTests(unittest.TestCase):
     def test_never_truncate(self):
         tokenizer, session = Mock(), Mock()
         tokenizer.encode.return_value.ids = [1] * (MAX_TOKENS + 1)
-        with patch("text_embedding.load_model", return_value=(tokenizer, session)):
+        with patch("backend.knowledge.text_embedding.load_model", return_value=(tokenizer, session)):
             for text in [" ", "过长的表"]:
                 with self.assertRaises(HTTPException) as err:
                     encode_text(text, "第七块")
@@ -56,11 +56,11 @@ class MathTests(unittest.TestCase):
 class EmbeddingTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(patch("document_parser.OUTPUT", self.folder))
-        self.model = self.enterContext(patch("research_workflow.generate_plan"))
-        self.search = self.enterContext(patch("research_workflow.search_questions"))
-        self.parse = self.enterContext(patch("research_workflow.parse_pdf"))
-        self.encode = self.enterContext(patch("text_embedding.encode_text"))
+        self.enterContext(patch("backend.knowledge.document_parser.OUTPUT", self.folder))
+        self.model = self.enterContext(patch("backend.workflows.research_workflow.generate_plan"))
+        self.search = self.enterContext(patch("backend.workflows.research_workflow.search_questions"))
+        self.parse = self.enterContext(patch("backend.workflows.research_workflow.parse_pdf"))
+        self.encode = self.enterContext(patch("backend.knowledge.text_embedding.encode_text"))
         self.encode.return_value = [1.0] + [0.0] * (DIMENSION - 1)
         self.client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)

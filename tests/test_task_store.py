@@ -9,10 +9,10 @@ from unittest.mock import patch
 
 import httpx2
 
-import task_store
-from reporting import build_report_outline
+from backend.storage import task_store
+from backend.reports.reporting import build_report_outline
 from server import app
-from task_store import TaskNotFound, TaskStore
+from backend.storage.task_store import TaskNotFound, TaskStore
 
 DOC = "a" * 32
 
@@ -29,8 +29,8 @@ class TaskStoreTests(unittest.IsolatedAsyncioTestCase):
         self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.path = os.path.join(self.tmp.name, "tasks.sqlite3")
         self.store = TaskStore(self.path)
-        self.enterContext(patch("task_store.STORE", self.store))
-        self.enterContext(patch("fusion._previews", {}))
+        self.enterContext(patch("backend.storage.task_store.STORE", self.store))
+        self.enterContext(patch("backend.retrieval.fusion._previews", {}))
         self.client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
 
@@ -95,15 +95,15 @@ class TaskStoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(d.json()["action"], "continue")
 
     async def test_report_outline_saves_task_then_resume_after_clear_generates_and_second_does_not(self):
-        from fusion import save_preview
+        from backend.retrieval.fusion import save_preview
         tid = (await self.client.post("/research/tasks", json={"topic": "咖啡价格对比"})).json()["task_id"]
         snap = {"kind": "multi_fusion", "topic": "咖啡价格对比", "search_plan": [], "search_attempted": False, "search_count": 0,
                 "questions": [{"question_id": 1, "question": "甲店价格？", "web_query": "甲店价格", "document_id": None, "status": "preview", "warnings": [], "missing": [], "source_kinds": ["local"], "counts": {}, "sources": [{"id": 1, "kind": "local", "text": "甲店实付 12 元。", "origins": [{"kind": "local", "document_id": DOC, "chunk_id": DOC + "-0001"}]}], "answer_values": None}]}
         mid = save_preview(snap)
         r = await self.client.post("/research/report/outline", json={"preview_id": mid, "task_id": tid})
         self.assertEqual(r.status_code, 200, r.text); self.assertEqual(self.store.get_task(tid)["stage"], "outline_ready")
-        import fusion; fusion._previews.clear()  # 模拟服务重启，内存预览全空
-        with patch("reporting.generate_answer", return_value={"content": json.dumps({"complete": True, "claims": [{"text": "甲店实付 12 元。", "evidence": [{"id": 1, "quote": "甲店实付 12 元。"}]}]}, ensure_ascii=False), "usage": {"total_tokens": 10}}):
+        from backend.retrieval import fusion; fusion._previews.clear()  # 模拟服务重启，内存预览全空
+        with patch("backend.reports.reporting.generate_answer", return_value={"content": json.dumps({"complete": True, "claims": [{"text": "甲店实付 12 元。", "evidence": [{"id": 1, "quote": "甲店实付 12 元。"}]}]}, ensure_ascii=False), "usage": {"total_tokens": 10}}):
             first = await self.client.post(f"/research/tasks/{tid}/resume", json={"confirm_cost": True})
             self.assertEqual(first.status_code, 200, first.text); self.assertEqual(first.json()["status"], "completed")
             calls = first.json()["result"]["model_calls"]
@@ -112,10 +112,10 @@ class TaskStoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first.json()["result"]["model_calls"], calls)
 
     async def test_timeout_failure_marks_usage_unknown_and_blocks(self):
-        from fusion import save_preview
+        from backend.retrieval.fusion import save_preview
         tid = (await self.client.post("/research/tasks", json={"topic": "咖啡价格对比"})).json()["task_id"]
         self.store.save_outline(tid, dict(outline(), kind="report_outline"))
-        with patch("reporting.generate_answer", side_effect=__import__("fastapi").HTTPException(504, "等待 DeepSeek 超时，未自动重试。请先核对用量。")):
+        with patch("backend.reports.reporting.generate_answer", side_effect=__import__("fastapi").HTTPException(504, "等待 DeepSeek 超时，未自动重试。请先核对用量。")):
             r = await self.client.post(f"/research/tasks/{tid}/resume", json={"confirm_cost": True})
         self.assertEqual(r.status_code, 200); self.assertEqual(r.json()["status"], "awaiting_usage_check")
         blocked = await self.client.post(f"/research/tasks/{tid}/resume", json={"confirm_cost": True})
@@ -123,6 +123,6 @@ class TaskStoreTests(unittest.IsolatedAsyncioTestCase):
         ack = await self.client.post(f"/research/tasks/{tid}/usage-check", json={"outcome": "not_executed", "note": "控制台无记录"})
         self.assertEqual(ack.json()["status"], "active")
         other2 = self.store.create_task("格式异常任务")["task_id"]; self.store.save_outline(other2, dict(outline(), kind="report_outline"))
-        with patch("reporting.generate_answer", side_effect=__import__("fastapi").HTTPException(502, "DeepSeek 返回的内容为空或格式异常。")):
+        with patch("backend.reports.reporting.generate_answer", side_effect=__import__("fastapi").HTTPException(502, "DeepSeek 返回的内容为空或格式异常。")):
             r2 = await self.client.post(f"/research/tasks/{other2}/resume", json={"confirm_cost": True})
         self.assertEqual(r2.json()["status"], "completed"); self.assertEqual(self.store.get_task(other2)["status"], "completed")

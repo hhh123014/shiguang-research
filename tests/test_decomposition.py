@@ -13,7 +13,7 @@ class DecompositionTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
-        self.key = self.enterContext(patch("deepseek_client.read_api_key", return_value="test-only"))
+        self.key = self.enterContext(patch("backend.clients.deepseek_client.read_api_key", return_value="test-only"))
         self.send = self.enterContext(patch.object(httpx2.HTTPTransport, "handle_request"))
         self.items = [
             {"question": " 标价是多少？ ", "suggested_source": " 门店菜单 "},
