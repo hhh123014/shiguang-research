@@ -1,0 +1,22 @@
+# 绝不把密钥、本机环境、大模型和运行数据打进镜像
+.git
+.gitignore
+.venv/
+.venv-mineru/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.models/
+.mineru/
+output/
+tmp/
+frontend/node_modules/
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+.codex/
+*.log

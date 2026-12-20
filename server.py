@@ -584,3 +584,8 @@ def evaluation_experiment():
 def usage_summary():
     ledger = usage_ledger.get_default_ledger()
     return {"summary": ledger.summary(), "recent": ledger.recent()}
+
+
+@app.get("/health", summary="容器健康检查：进程活着就返回 ok")
+def health_check():
+    return {"status": "ok", "service": "shiguang-report"}
