@@ -25,6 +25,7 @@ output/live_e2e/
 output/langgraph_checkpoints.sqlite3*
 output/logs/
 output/usage_ledger.sqlite3*
+output/step31_*
 frontend/node_modules/
 *.log
 
