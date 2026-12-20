@@ -73,6 +73,25 @@ function NewResearch({ onOpenTask }) {
   </section>
 }
 
+function ReportReader({ report, html }) {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    const file = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
+    setUrl(file)
+    return () => URL.revokeObjectURL(file)
+  }, [html])
+
+  if (!url) return null
+  return <div className="reader">
+    <div className="reader-tools">
+      <span>报告预览 · 修订 {report.revision_history.length} 条</span>
+      <a href={url} target="_blank" rel="noopener noreferrer">独立阅读 ↗</a>
+      <a href={url} download={(report.title || '拾光研报') + '.html'}>下载网页版</a>
+    </div>
+    <iframe id="reportFrame" title="完整研报" sandbox="allow-popups allow-popups-to-escape-sandbox" src={url} />
+  </div>
+}
+
 function TasksView({ focusTask }) {
   const [tasks, setTasks] = useState([])
   const [error, setError] = useState('')
@@ -86,7 +105,9 @@ function TasksView({ focusTask }) {
     try {
       const d = await api('/research/tasks/' + id + '/report')
       const h = await fetch('/research/tasks/' + id + '/export?fmt=html')
-      setReport(d); setReportHtml(await h.text())
+      if (!h.ok) throw new Error('无法加载报告预览')
+      const html = await h.text()
+      setError(''); setReportHtml(html); setReport(d)
     } catch (e) { setError('这个任务还没有可查看的报告：' + e.message) }
   }
   useEffect(() => { load().then(() => { if (focusTask) openTask(focusTask) }) }, [focusTask])
@@ -99,7 +120,7 @@ function TasksView({ focusTask }) {
         {tasks.length === 0 ? <p className="muted">还没有任务。先去新建研究。</p> : tasks.map((t) => <button className="task" key={t.task_id} onClick={() => openTask(t.task_id)}><span><b>{t.topic}</b><br /><small>{t.task_id}</small></span><Badge value={t.status} /></button>)}
       </div>
     </div>
-    {report && <div className="card"><h2>{report.title || '完整研报'}</h2><div className="muted">任务 {report.task_id}　状态 {report.status}　修订 {report.revision_history.length} 条　图表 {(report.charts || []).length} 张</div><iframe id="reportFrame" title="完整研报" srcDoc={reportHtml} /></div>}
+    {report && <ReportReader key={report.task_id} report={report} html={reportHtml} />}
   </section>
 }
 

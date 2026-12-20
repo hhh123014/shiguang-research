@@ -16,6 +16,20 @@ button.primary,button.ghost{border-radius:10px;padding:10px 18px;font:inherit;fo
 .badge{display:inline-block;padding:2px 10px;border-radius:99px;background:#e6eee7;color:var(--accent);font-size:13px;font-weight:700}.badge.partial{background:#f6ead1;color:#7a5b16}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}.kpi b{display:block;font-size:28px;color:var(--accent)}.kpi small{color:var(--muted)}
 .task-list{display:grid;gap:10px}.task{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font:inherit;cursor:pointer}.task:hover{border-color:var(--accent)}.task small{color:var(--muted)}
-#reportFrame{width:100%;min-height:850px;border:1px solid var(--line);border-radius:12px;background:#fff}.log{white-space:pre-wrap;background:#eef2ed;border-radius:10px;padding:12px;margin-top:12px;font-size:14px}.muted{color:var(--muted)}.err{color:var(--danger)}
+.log{white-space:pre-wrap;background:#eef2ed;border-radius:10px;padding:12px;margin-top:12px;font-size:14px}.muted{color:var(--muted)}.err{color:var(--danger)}
 footer{text-align:center;color:var(--muted);font-size:13px;padding:22px}
 @media(max-width:860px){.layout{grid-template-columns:1fr}aside nav{display:flex}nav button{width:auto}.kpis{grid-template-columns:1fr 1fr}.row{grid-template-columns:1fr}}
+.reader { min-width: 0; margin-block: 26px }
+.reader-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; font-size: 14px; color: var(--muted) }
+.reader-tools span { margin-right: auto }
+.reader-tools a { text-decoration: none; padding: 7px 14px; color: var(--accent); border: 1px solid var(--accent); border-radius: 6px; font-weight: bold }
+.reader-tools a:last-child { color: white; background: var(--accent) }
+.reader-tools a:hover { text-decoration: underline; text-underline-offset: 3px }
+#reportFrame { display: block; width: 100%; height: 82vh; min-height: 560px; border: 1px solid var(--line); border-radius: 6px; background: #fffefa }
+.layout > *, .task > span { min-width: 0; overflow-wrap: anywhere }
+@media (max-width: 600px) {
+  .reader-tools span { width: 100% }
+  .layout { padding-inline: 12px }
+  .task-list .task { gap: 8px }
+  .task .badge { flex-shrink: 0 }
+}

@@ -1,0 +1,130 @@
+/* 页面与导出文件共享样式，使用本机字体，离线也能阅读。 */
+:root {
+  --ink: #172f2b; --jade: #126554; --muted: #566d66; --rule: #d7dfd8;
+  --gold: #9a6014; --serif: Georgia, "Songti SC", "Source Han Serif SC", SimSun, serif;
+}
+* { box-sizing: border-box }
+body {
+  background: #e8ede8; margin: 0; color: var(--ink); overflow-wrap: anywhere;
+  font: 16px/1.9 "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+main { max-width: 1060px; margin: auto; background: #fffefa; box-shadow: 0 0 42px #193c3310 }
+article, header { padding-inline: clamp(22px, 6vw, 76px) }
+header { position: relative; isolation: isolate; overflow: hidden; padding-block: 38px 44px; color: #fffcf1; background: #103e37 }
+.hills { position: absolute; right: 0; bottom: 0; width: 58%; z-index: -1 }
+.brand, footer { font-size: 15px; font-weight: 700; letter-spacing: .16em }
+.brand { display: flex; align-items: center; gap: 12px; color: #f6d9a1 }
+.brand i { width: 23px; height: 16px; border-radius: 20px 20px 0 0; background: linear-gradient(#edc78c 62%,transparent 62% 73%,#edc78c 73% 83%,transparent 83% 93%,#edc78c 93%) }
+h1, h2, p, figure, blockquote, ol { margin: 0 }
+h1 { font: bold clamp(32px, 4.6vw, 49px)/1.32 var(--serif); max-width: min(68%, 9.9em); margin: 34px 0 25px; text-wrap: pretty; letter-spacing: .025em }
+.stats { color: #d3e6df; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 16px }
+.stats span + span::before { content: "·"; color: #d8b875; margin-right: 14px }
+a, summary { color: var(--jade); cursor: pointer; text-decoration: none }
+a:hover, summary:hover { text-decoration: underline; text-underline-offset: 4px }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px }
+small, .note, summary { font-size: 13px; color: var(--muted) }
+h2 { font-size: 23px; line-height: 1.55; text-wrap: pretty }
+p { margin-top: 14px }
+.opening { padding-block: 42px 38px; border-bottom: 2px solid var(--ink) }
+.split { display: grid; grid-template-columns: 1.12fr 1fr; gap: 5%; align-items: start }
+.eyebrow { color: var(--gold); font: bold 14px/1.6 "Microsoft YaHei", sans-serif; letter-spacing: .12em }
+.eyebrow::before { content: ""; display: inline-block; width: 24px; border-top: 2px solid; margin: 0 10px 5px 0 }
+.lead { font: bold clamp(21px, 2.4vw, 26px)/1.68 var(--serif); margin: 14px 0 18px }
+.cite { display: inline-block; color: var(--jade); vertical-align: super; font: bold 12px/1.2 Arial, sans-serif; padding: 1px 2px }
+.cite:hover { background: #f5e6c5 }
+details { font-size: 15px; color: #36514a }
+summary { color: var(--jade); font-weight: bold; width: fit-content }
+summary::marker { color: var(--gold) }
+figure { margin-block: 26px; padding: 23px 26px; background: #edf3ee; border-top: 2px solid var(--jade) }
+.opening figure { margin: 0 }
+figcaption { text-wrap: balance; font-size: 16px; font-weight: bold; line-height: 1.55; margin-bottom: 15px }
+figcaption span { display: block; margin-bottom: 6px; font-size: 12px }
+.bar { margin: 12px 0 }
+.bar > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px }
+.bar b { font: bold 22px/1.3 Georgia, serif; font-variant-numeric: tabular-nums }
+.bar small { margin-left: 4px }
+.track { height: 9px; background: #dbe4dc; margin-top: 4px }
+.track i { display: block; height: 100%; background: var(--jade) }
+.bar:nth-of-type(even) i { background: #bd8539 }
+nav { padding: 25px 0 34px }
+nav h2 { font-size: 18px; margin-bottom: 10px }
+nav :is(a, div) { display: grid; grid-template-columns: 36px 1fr auto; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--rule); color: var(--ink); font-size: 15px }
+nav :is(a, div) span:first-child, nav a span:last-child { color: var(--gold); font: bold 17px/1.7 Georgia, serif }
+.chapter { display: grid; grid-template-columns: 12% 1fr; padding-block: 42px; border-top: 1px solid var(--ink) }
+.chapter-label span { display: block; font: 44px/1 Georgia, serif; color: var(--jade); margin-bottom: 8px }
+.chapter p { color: #293f39 }
+aside { border-left: 3px solid #b98743; background: #f9f3e6; padding: 13px 18px; margin-top: 22px; font-size: 14px }
+aside b { color: #835313; margin-right: 12px }
+.limits { padding: 26px 30px; background: #f1f3ed; font-size: 14px }
+.limits ul { margin: 10px 0 0; padding-left: 1.2em }
+.limits li + li { margin-top: 6px }
+.limits h2 { font-size: 18px }
+.sources { margin-block: 48px; border-top: 2px solid; padding-top: 25px }
+.sources p { margin: 2px 0 18px }
+ol { padding: 0 }
+ol li { display: grid; grid-template-columns: 44px 1fr; padding: 19px 0; border-top: 1px solid var(--rule); font-size: 15px }
+ol li > b { color: var(--gold); font-family: Georgia, serif }
+ol small a { margin-right: 15px }
+blockquote { padding: 15px 18px; white-space: pre-wrap; background: #f0f4ee; font-size: 14px }
+:target { scroll-margin-top: 14px }
+ol li:target { background: #fcf1d9; outline: 8px solid #fcf1d9 }
+.chapter:target h2 { color: var(--jade) }
+footer { display: flex; justify-content: space-between; padding-block: 20px 32px; border-top: 1px solid var(--ink) }
+footer a { font-size: 13px; letter-spacing: 0 }
+@media screen and (max-width: 720px) {
+  .split, .chapter { display: block }
+  header { padding-block: 26px 40px }
+  .hills { width: 68%; opacity: .72 }
+  h1 { max-width: 77%; font-size: 31px; margin: 24px 0 }
+  .stats { max-width: 68%; gap: 3px 6px; font-size: 12px }
+  .stats span + span::before { margin-right: 6px }
+  .opening, .chapter { padding-block: 28px }
+  .opening figure { margin-top: 24px }
+  .chapter-label { display: flex; align-items: center; gap: 12px; margin-bottom: 12px }
+  .chapter-label span { font-size: 32px; margin: 0 }
+  h2 { font-size: 20px }
+  figure, .limits { padding: 18px }
+  ol li { grid-template-columns: 33px 1fr }
+}
+@media screen and (max-width: 480px) {
+  .hills { width: 76%; right: -7%; opacity: .55 }
+  header { padding-bottom: 80px }
+  h1 { max-width: 9.9em; font-size: 28px }
+  .stats { max-width: 100%; margin-bottom: 10px }
+  .hills { bottom: -12px; opacity: .92 }
+}
+@page {
+  size: A4; margin: 16mm 15mm 18mm;
+  @bottom-left { content: "拾光研报"; font-size: 9pt; color: #566d66 }
+  @bottom-right { content: counter(page) "   /   " counter(pages); font-size: 9pt; color: #566d66 }
+}
+@media print {
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact }
+  body { background: white; font-size: 10.5pt }
+  main { box-shadow: none }
+  article { padding: 0 }
+  header { padding: 22pt 24pt }
+  h1 { font-size: 26pt; margin: 18pt 0 }
+  h2 { font-size: 15pt }
+  .lead { font-size: 14pt }
+  .opening, .chapter, nav { padding-block: 15pt }
+  .chapter { display: block }
+  .split { grid-template-columns: 1fr 1fr; gap: 5% }
+  .excerpt, .repeat { display: none }
+  nav { break-inside: avoid }
+  .split + nav:has(a:nth-of-type(3)) { break-after: page }
+  .chapter { break-inside: avoid }
+  .sources { margin: 16pt 0; break-inside: avoid }
+  .sources li { padding: 9pt 0; font-size: 10pt }
+  .chapter-label { display: flex; align-items: center; gap: 12px }
+  .chapter-label span { font-size: 22pt }
+  .opening figure { margin: 0; padding: 12pt }
+  header, figure, aside, .limits, nav a { break-inside: avoid }
+  h2, .chapter-label, summary { break-after: avoid }
+  p { orphans: 2; widows: 2 }
+  details::details-content { content-visibility: visible; display: block }
+  summary, footer a, ol small a { display: none }
+  ol li { display: block; break-inside: avoid }
+  blockquote { font-size: 9pt; padding: 8pt 10pt }
+  ol a[href^="http"]::after { content: "  " attr(href); font-size: 8pt }
+}

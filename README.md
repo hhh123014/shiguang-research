@@ -2,7 +2,20 @@
 
 拾光研报是一个面向行业研究和竞品分析的本地应用。输入研究主题，系统将它拆成三个可核查的问题，从本地文档和公开网页中筛选证据，生成带引用的分节报告。你可以在写作前审批大纲，也可以在生成后逐条复核和修订。
 
-例如，研究“瑞幸咖啡两个财年的经营变化”时，可以先将两份年报加入知识库，再围绕收入、门店数和营业利润检索。核对结论时，可以按引用编号找到对应的文档页码或网页链接。
+## 研报预览
+
+以瑞幸和库迪的拿铁价格对比为例，打开报告就能并排查看核心发现和价格图表。点击研究问题可跳到对应章节，点击引用编号可回查网页出处或本地文档页码。图中价格取自示例资料，仅用于展示报告样式。
+
+![桌面版研报，展示拿铁零售价对比、资料引用和研究问题目录](assets/report-desktop.png)
+
+<details>
+<summary>查看手机端效果</summary>
+
+<img src="assets/report-mobile.png" alt="手机端研报，核心发现和价格对比图按单栏排列" width="390">
+
+</details>
+
+在研究台的「任务与报告」中打开已生成的报告，选择「独立阅读」可在新标签页浏览，选择「下载网页版」可离线查看。需要 PDF 时，在独立阅读页使用浏览器的打印功能，选择 A4 纸张并保存为 PDF。
 
 ## 工作流程
 
@@ -47,7 +60,7 @@ uv pip install --python .venv -r requirements.txt
 
 ```powershell
 $body = @{
-    topic = "瑞幸咖啡两个财年的经营变化"
+    topic = "瑞幸咖啡和库迪咖啡的拿铁价格对比"
     confirm_cost = $false
     confirm_search = $false
 } | ConvertTo-Json
@@ -93,6 +106,7 @@ uv pip install --python .venv-mineru -r requirements-mineru.txt
 | [workflows/](backend/workflows/) · [clients/](backend/clients/) | 研究流程、人工审批、外部服务调用 |
 | [knowledge/](backend/knowledge/) · [models/](backend/models/) | 文档处理、模型准备与向量存储 |
 | [retrieval/](backend/retrieval/) · [reports/](backend/reports/) | 资料筛选、报告生成、引用复核与导出 |
+| [网页排版](backend/reports/report_html.py) · [报告样式](backend/reports/report.css) | 引用跳转、图表布局、移动端适配和打印样式 |
 | [storage/](backend/storage/) · [evaluation/](backend/evaluation/) | 进度保存、用量记录与质量评估 |
 | [tests/](tests/) · [scripts/](scripts/) | 离线测试、实验与发布检查 |
 
