@@ -117,6 +117,15 @@ class TaskStore:
             self._event(conn, task_id, "report_generate_completed", {"status": result.get("status")})
             conn.commit(); return self.get_task(task_id)
 
+    def update_result(self, task_id: str, result: dict) -> dict:
+        """把人工确认过的修订写回保存结果，同时留事件。"""
+        with contextlib.closing(sqlite3.connect(self.path)) as conn:
+            conn.execute("BEGIN IMMEDIATE"); task = self._row(conn, task_id); state = task["state"]
+            state["result"] = copy.deepcopy(result)
+            conn.execute("UPDATE research_tasks SET updated_at=?, data=? WHERE task_id=?", (now(), json.dumps(state, ensure_ascii=False), task_id))
+            self._event(conn, task_id, "result_revised")
+            conn.commit(); return self.get_task(task_id)
+
     def mark_report_unknown(self, task_id: str, message: str = "") -> dict:
         """超时/断线或进程中断：不能当成失败重试，先核对用量。"""
         with contextlib.closing(sqlite3.connect(self.path)) as conn:

@@ -7,6 +7,7 @@ from deepseek_client import MODEL, build_messages, generate_plan
 from claim_review import take_claim_review
 import task_store
 from task_store import TaskNotFound
+import revision
 from multi_fusion import answer_multi_fusion, build_multi_fusion_preview
 from reporting import generate_report, report_outline_from_preview
 from document_parser import MAX_BYTES, document_asset
@@ -355,3 +356,65 @@ def settle_task_usage_check(task_id: str, request: TaskUsageCheckRequest):
         return task_store.STORE.settle_usage_check(task_id, request.outcome, request.note)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
+
+
+class TaskPauseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    position: str = Field(pattern=r"^(?:outline|section:S\d+)$", description="暂停在大纲处或某一节")
+
+
+class RevisionProposeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    task_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    target_type: Literal["outline", "section"]
+    target_id: str = Field(min_length=1, max_length=50)
+    proposed_text: str = Field(min_length=1, max_length=20000)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class RevisionDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["accept", "reject"]
+    note: str = Field(default="", max_length=500)
+
+
+@app.post("/research/tasks/{task_id}/pause", summary="在研究任务的大纲或章节处暂停，等待人工修改")
+def pause_research_task(task_id: str, request: TaskPauseRequest):
+    _get_task_or_404(task_id)
+    try:
+        return revision.get_book().pause(task_id, request.position)
+    except revision.RevisionError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
+@app.post("/research/tasks/{task_id}/unpause", summary="继续已暂停的研究任务")
+def unpause_research_task(task_id: str):
+    _get_task_or_404(task_id)
+    return {"paused": revision.get_book().unpause(task_id)}
+
+
+@app.post("/research/revisions", summary="提交一条人工修订提案（暂停后、未确认前不改原报告）")
+def propose_revision(request: RevisionProposeRequest):
+    _get_task_or_404(request.task_id)
+    try:
+        return revision.get_book().propose(request.task_id, request.target_type, request.target_id, request.proposed_text, request.reason)
+    except revision.RevisionError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
+@app.get("/research/revisions", summary="查看修订记录；可按 task_id 过滤")
+def list_revisions(task_id: str | None = None):
+    items = revision.get_book().history(task_id)
+    return {"count": len(items), "items": items}
+
+
+@app.post("/research/revisions/{revision_id}/decision", summary="确认或退回修订；确认章节正文前重新检查引用编号")
+def decide_revision(revision_id: int, request: RevisionDecisionRequest):
+    try:
+        return revision.get_book().decide(revision_id, request.decision, request.note)
+    except revision.RevisionError as exc:
+        raise HTTPException(422, str(exc)) from None
+
