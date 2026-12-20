@@ -1,7 +1,10 @@
+import json
+from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, Form, HTTPException, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 import charts
 import evaluation
@@ -25,6 +28,7 @@ app = FastAPI(
     title="拾光研报",
     description="研究规划与联网搜索分别确认。文档解析、BGE-M3 向量化与 Milvus 检索在本机运行。",
 )
+app.mount("/assets", StaticFiles(directory=str(Path(__file__).with_name("frontend") / "dist" / "assets")), name="frontend-assets")
 
 
 class ResearchRequest(BaseModel):
@@ -552,3 +556,20 @@ def resume_review_graph(thread_id: str, request: ReviewGraphResumeRequest):
         raise HTTPException(404, "没有这个 thread_id。") from None
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
+
+
+
+FRONTEND_FILE = Path(__file__).with_name("frontend") / "dist" / "index.html"
+EVALUATION_EXPERIMENT_FILE = Path(__file__).with_name("reports") / "quality-experiment.json"
+
+
+@app.get("/", include_in_schema=False)
+@app.get("/ui", include_in_schema=False)
+def frontend_page():
+    return FileResponse(FRONTEND_FILE, media_type="text/html; charset=utf-8")
+
+
+@app.get("/research/evaluation-experiment", summary="查看第26步质量实验的真实量化指标")
+def evaluation_experiment():
+    if not EVALUATION_EXPERIMENT_FILE.exists(): raise HTTPException(404, "还没有质量实验报告。")
+    return json.loads(EVALUATION_EXPERIMENT_FILE.read_text(encoding="utf-8"))
