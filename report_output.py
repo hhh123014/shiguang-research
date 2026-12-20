@@ -24,11 +24,10 @@ def _html_report(result: dict) -> str:
     sections = "".join(f"<section><h2>{_e(s.get('section_id'))} {_e(s.get('title'))}</h2><p>{_e(s.get('answer')).replace(chr(10), '<br>')}</p></section>" for s in result.get("sections", []))
     refs = "".join(f"<li>[{_e(r.get('reference_id'))}] {_e(r.get('text'))}</li>" for r in result.get("references", []))
     limits = "".join(f"<li>{_e(x)}</li>" for x in result.get("limitations", []))
-    return ("<!doctype html><html lang='zh-CN'><meta charset='utf-8'><title>" + _e(result.get("title", "")) + "</title>" +
-            "<body><h1>" + _e(result.get("title", "")) + "</h1><h2>摘要</h2><p>" + _e(result.get("abstract", "")) + "</p>" +
-            "<h2>研究范围</h2><p>" + _e(json.dumps(result.get("scope", {}), ensure_ascii=False)) + "</p>" +
-            "<h2>分节论证</h2>" + sections + ("<h2>图表</h2>" + "".join(c.get("svg", "") for c in result.get("charts", [])) if result.get("charts") else "") + "<h2>局限</h2><ul>" + limits + "</ul><h2>资料目录</h2><ul>" + refs + "</ul></body></html>")
-
+    css = "body{max-width:920px;margin:48px auto;padding:0 28px;color:#1f2937;font:16px/1.75 'Microsoft YaHei',Arial,sans-serif}h1{color:#111827;border-bottom:3px solid #2563eb;padding-bottom:14px}h2{margin-top:42px;color:#1d4ed8;border-left:5px solid #2563eb;padding-left:12px}section{background:#f8fafc;border:1px solid #dbeafe;border-radius:10px;padding:14px 22px;margin:18px 0}p{margin:8px 0}li{margin:8px 0}blockquote{border-left:4px solid #93c5fd;background:#eff6ff;padding:8px 14px;color:#334155}.muted{color:#64748b;font-size:14px}"
+    return ("<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><title>" + _e(result.get("title", "")) + "</title><style>" + css + "</style></head><body><h1>" + _e(result.get("title", "")) + "</h1><h2>摘要</h2><p>" + _e(result.get("abstract", "")) + "</p>"
+            + "<h2>研究范围</h2><p>" + _e(json.dumps(result.get("scope", {}), ensure_ascii=False)) + "</p>"
+            + "<h2>分节论证</h2>" + sections + ("<h2>图表</h2>" + "".join(c.get("svg", "") for c in result.get("charts", [])) if result.get("charts") else "") + "<h2>局限</h2><ul>" + limits + "</ul><h2>资料目录</h2><ul>" + refs + "</ul></body></html>")
 
 def export_report(result: dict, fmt: str = "markdown") -> dict:
     """只返回内存里的导出文本，不写硬盘、不调用模型。"""

@@ -185,32 +185,66 @@ def _add_usage(total: dict, usage) -> None:
             total[name] = total.get(name, 0) + value
 
 
-def _render_markdown(report: dict) -> str:
-    lines = ["# " + report["title"], "", "## 摘要", str(report["abstract"]), "", "## 研究范围"]
-    sc = report["scope"]
-    lines.append(f"研究主题：{sc['topic']}。共 {sc['question_count']} 个研究问题：")
-    for item in sc["questions"]:
-        lines.append(f"- 问题 {item['question_id']}：{item['question']}")
-    lines += ["", "## 分节论证"]
-    for section in report["sections"]:
-        lines += ["", f"### {section['order']}. {section['title']}"]
-        if section["status"] in ("answered", "partial"):
-            lines.append(section["answer"])
+def _status_cn(status: str) -> str:
+    return {"answered": "完整回答", "partial": "部分回答", "failed": "生成失败", "insufficient": "资料不足"}.get(status, str(status))
+
+
+def _split_answer(answer: str) -> tuple[list[str], list[str]]:
+    points, notes = [], []
+    for line in (answer or "").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if line.startswith("其余问题缺少足够资料") or line.startswith("未能按编号核对"):
+            notes.append(line)
         else:
-            lines.append(f"（{section['status']}）" + (section.get("answer") or INSUFFICIENT))
+            points.append(line)
+    return points, notes
+
+
+def _used_text(ids: list[str]) -> str:
+    return "、".join("第" + x[1:] + "节" if x.startswith("S") else x for x in ids) if ids else "未引用"
+
+
+def _render_markdown(report: dict) -> str:
+    counts = report.get("status_counts", {})
+    lines = ["# " + report["title"], "", "> **报告状态：** " + _status_cn(report.get("status", "")) +
+             f"　｜　**研究问题：** {report['scope'].get('question_count', 0)} 个"
+             f"　｜　**参考资料：** {report.get('reference_count', len(report.get('references', [])))} 条", "",
+             "> 阅读提示：带 `[编号]` 的句子有原文摘录可回查，但引用校验不等于事实已核实。", "", "---", "",
+             "## 摘要", ""]
+    for line in str(report.get("abstract") or "").splitlines():
+        line = line.strip()
+        if line and not (line.startswith("其余问题缺少足够资料") or line.startswith("未能按编号核对")):
+            lines.append(f"- {line}")
+    lines += ["", "> 说明：摘要摘自各节已通过引用核对的句子；`[编号]` 可在文末「资料目录」查到原文。", "", "---", "",
+              "## 研究范围", "", f"**研究主题：** {report['scope'].get('topic', '')}　｜　**研究问题：** {report['scope'].get('question_count', 0)} 个", "",
+              "| 序号 | 研究问题 |", "| ---: | --- |"]
+    for item in report["scope"].get("questions", []):
+        lines.append(f"| {item['question_id']} | " + str(item['question']).replace("|", "\\|") + " |")
+    lines += ["", "---", "", "## 分节论证"]
+    for section in report["sections"]:
+        lines += ["", f"### 第 {section['order']} 节　{section['title']}", "",
+                  f"**回答状态：** {_status_cn(section.get('status', ''))}", ""]
+        if section["status"] in ("answered", "partial"):
+            points, notes = _split_answer(section["answer"])
+            lines += [f"- {point}" for point in points]
+            if notes:
+                lines += ["", "> " + " ".join(notes)]
+        else:
+            lines.append("> " + str(section.get("answer") or INSUFFICIENT))
         if section.get("warnings"):
-            lines.append("> 警告：" + "；".join(section["warnings"]))
+            lines += ["", "> 警告：" + "；".join(section["warnings"])]
     if report.get("charts"):
         from charts import charts_markdown
         lines += charts_markdown(report["charts"])
-    lines += ["", "## 局限"] + ["- " + text for text in report["limitations"]]
-    lines += ["", "## 资料目录"]
+    lines += ["", "---", "", "## 局限", ""] + ["- " + text for text in report["limitations"]]
+    lines += ["", "---", "", "## 资料目录", ""]
     for ref in report["references"]:
-        used = "用于 " + "、".join(ref["used_in_sections"]) if ref["used_in_sections"] else "本报告未引用"
-        text = " ".join(ref["text"].split())
-        lines.append(f"[{ref['reference_id']}] {ref.get('kind', 'text')}：{text} — {ref.get('label', '')}（{used}）")
+        lines += [f"### [{ref['reference_id']}] {ref.get('label', '')}", "",
+                  f"**类型：** {ref.get('kind', 'text')}　｜　**用于：** {_used_text(ref.get('used_in_sections', []))}", "",
+                  "> " + " ".join(str(ref["text"]).split()), ""]
     return "\n".join(lines)
-
 
 def generate_report(report_id: str, confirm_cost: bool) -> dict:
     """确认费用后逐节生成并校验；引用编号使用全局资料目录的 reference_id。"""

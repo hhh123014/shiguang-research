@@ -74,8 +74,10 @@ def add_chart(report: dict, spec: dict) -> dict:
 
 
 def charts_markdown(charts: list[dict]) -> list[str]:
-    lines = ["", "## 图表"]
+    lines = ["", "---", "", "## 图表"]
     for chart in charts:
-        lines += ["", f"### {chart['chart_id']} {chart['title']}", f"![{chart['title']}](charts/{chart['chart_id']}.svg)",
-                  "来源：" + "".join(f"[{i}]" for i in chart["reference_ids"]) + "「" + chart["source_quotes"][0] + "」"]
+        lines += ["", f"### 图 {chart['chart_id']}　{chart['title']}", "",
+                  f"![{chart['title']}](charts/{chart['chart_id']}.svg)", "",
+                  "来源：" + "".join(f"[{i}]" for i in chart["reference_ids"]) + "「" + chart["source_quotes"][0] + "」"
+                  + f"　｜　单位：{chart.get('unit', '')}", ""]
     return lines
