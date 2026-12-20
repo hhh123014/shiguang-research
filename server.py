@@ -9,6 +9,8 @@ from fastapi.staticfiles import StaticFiles
 import charts
 import evaluation
 import human_review_graph
+import observability
+import usage_ledger
 import report_output
 from integrated_report import run_integrated_report
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -29,6 +31,8 @@ app = FastAPI(
     description="研究规划与联网搜索分别确认。文档解析、BGE-M3 向量化与 Milvus 检索在本机运行。",
 )
 app.mount("/assets", StaticFiles(directory=str(Path(__file__).with_name("frontend") / "dist" / "assets")), name="frontend-assets")
+
+observability.install_observability(app)
 
 
 class ResearchRequest(BaseModel):
@@ -573,3 +577,10 @@ def frontend_page():
 def evaluation_experiment():
     if not EVALUATION_EXPERIMENT_FILE.exists(): raise HTTPException(404, "还没有质量实验报告。")
     return json.loads(EVALUATION_EXPERIMENT_FILE.read_text(encoding="utf-8"))
+
+
+
+@app.get("/research/usage", summary="查看调用费用统计：DeepSeek 词元用量、估算人民币与 Tavily 次数")
+def usage_summary():
+    ledger = usage_ledger.get_default_ledger()
+    return {"summary": ledger.summary(), "recent": ledger.recent()}

@@ -10,6 +10,8 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, ValidationError
 from tavily import AsyncTavilyClient, errors
 
+import usage_ledger
+
 ENV_FILE = Path(__file__).with_name(".env")
 MAX_RESULTS = 3
 

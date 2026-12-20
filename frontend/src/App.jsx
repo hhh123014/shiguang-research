@@ -106,9 +106,10 @@ function TasksView({ focusTask }) {
 function QualityView() {
   const [data, setData] = useState(null)
   const [questions, setQuestions] = useState([])
+  const [usage, setUsage] = useState(null)
   const [error, setError] = useState('')
   useEffect(() => { (async () => {
-    try { setData(await api('/research/evaluation-experiment')); setQuestions((await api('/research/evaluations/question-set')).items || []) }
+    try { setData(await api('/research/evaluation-experiment')); setQuestions((await api('/research/evaluations/question-set')).items || []); setUsage(await api('/research/usage')) }
     catch (e) { setError(e.message) }
   })() }, [])
   if (error) return <section><h1>质量评估</h1><p className="err">{error}</p></section>
@@ -119,6 +120,7 @@ function QualityView() {
     <div className="kpis">{kpis.map(([k, v]) => <div className="kpi" key={k}><b>{v}</b><small>{k}</small></div>)}</div>
     <div className="card"><h2>实验说明</h2><p className="muted">六题来自咖啡教学样本；检索为真实本地 BGE-M3+Milvus 重排，生成为获授权的 6 次真实 DeepSeek 调用。</p><p className="muted">{data.notes.join('　')}</p></div>
     <div className="card"><h2>固定六题</h2><ol>{questions.map((q) => <li key={q.case_id}><b>{q.case_id}</b>　{q.question}</li>)}</ol></div>
+    {usage && <div className="card"><h2>调用费用统计（本机账本）</h2><div className="kpis"><div className="kpi"><b>{usage.summary.deepseek_calls}</b><small>DeepSeek 调用</small></div><div className="kpi"><b>{usage.summary.total_tokens}</b><small>总令牌</small></div><div className="kpi"><b>¥{usage.summary.estimated_cost_cny}</b><small>估算费用（不是账单）</small></div><div className="kpi"><b>{usage.summary.tavily_calls}</b><small>Tavily 搜索次数</small></div></div><p className="muted">{usage.summary.pricing}</p></div>}
   </section>
 }
 

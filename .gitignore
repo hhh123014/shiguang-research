@@ -23,6 +23,8 @@ output/milvus/
 output/research_tasks.sqlite3*
 output/live_e2e/
 output/langgraph_checkpoints.sqlite3*
+output/logs/
+output/usage_ledger.sqlite3*
 frontend/node_modules/
 *.log
 

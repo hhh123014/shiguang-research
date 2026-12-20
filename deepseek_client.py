@@ -12,6 +12,8 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_deepseek import ChatDeepSeek
 from pydantic import SecretStr
 
+import usage_ledger
+
 MODEL = "deepseek-flash"
 ENV_FILE = Path(__file__).with_name(".env")
 SYSTEM_PROMPT = (
