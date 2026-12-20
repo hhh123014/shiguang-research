@@ -17,7 +17,7 @@ def report_view(task: dict, revisions: list[dict]) -> dict:
             "task_stage": task.get("stage"), "title": result.get("title", ""), "abstract": result.get("abstract", ""),
             "scope": result.get("scope", {}), "sections": result.get("sections", []),
             "limitations": result.get("limitations", []), "references": result.get("references", []),
-            "markdown": result.get("markdown", ""), "revision_history": revisions}
+            "charts": result.get("charts", []), "markdown": result.get("markdown", ""), "revision_history": revisions}
 
 
 def _html_report(result: dict) -> str:
@@ -27,7 +27,7 @@ def _html_report(result: dict) -> str:
     return ("<!doctype html><html lang='zh-CN'><meta charset='utf-8'><title>" + _e(result.get("title", "")) + "</title>" +
             "<body><h1>" + _e(result.get("title", "")) + "</h1><h2>摘要</h2><p>" + _e(result.get("abstract", "")) + "</p>" +
             "<h2>研究范围</h2><p>" + _e(json.dumps(result.get("scope", {}), ensure_ascii=False)) + "</p>" +
-            "<h2>分节论证</h2>" + sections + "<h2>局限</h2><ul>" + limits + "</ul><h2>资料目录</h2><ul>" + refs + "</ul></body></html>")
+            "<h2>分节论证</h2>" + sections + ("<h2>图表</h2>" + "".join(c.get("svg", "") for c in result.get("charts", [])) if result.get("charts") else "") + "<h2>局限</h2><ul>" + limits + "</ul><h2>资料目录</h2><ul>" + refs + "</ul></body></html>")
 
 
 def export_report(result: dict, fmt: str = "markdown") -> dict:

@@ -200,6 +200,9 @@ def _render_markdown(report: dict) -> str:
             lines.append(f"（{section['status']}）" + (section.get("answer") or INSUFFICIENT))
         if section.get("warnings"):
             lines.append("> 警告：" + "；".join(section["warnings"]))
+    if report.get("charts"):
+        from charts import charts_markdown
+        lines += charts_markdown(report["charts"])
     lines += ["", "## 局限"] + ["- " + text for text in report["limitations"]]
     lines += ["", "## 资料目录"]
     for ref in report["references"]:

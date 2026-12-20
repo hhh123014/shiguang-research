@@ -3,6 +3,7 @@ from typing import Literal
 from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
+import charts
 import evaluation
 import report_output
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -461,4 +462,32 @@ def evaluate_question_set(request: EvaluationRequest):
 @app.get("/research/evaluations/question-set", summary="查看固定六题评估问题集（题目与预期出处标识）")
 def evaluation_question_set():
     return {"items": evaluation.load_fixed_set()}
+
+
+
+
+class ReportChartRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    chart_id: str | None = Field(default=None, max_length=20)
+    title: str = Field(min_length=1, max_length=200)
+    unit: str = Field(min_length=1, max_length=20)
+    section_id: str | None = None
+    labels: list[str] = Field(min_length=2, max_length=8)
+    values: list[float] = Field(min_length=2, max_length=8)
+    reference_ids: list[int] = Field(min_length=1, max_length=8)
+
+
+@app.post("/research/tasks/{task_id}/charts", summary="用已引用原句中的数字为完整研报添加柱状图（校验不通过不添加）")
+def add_report_chart(task_id: str, request: ReportChartRequest):
+    task = _get_task_or_404(task_id); result = task["state"].get("result")
+    if not result: raise HTTPException(409, "任务还没有生成的报告。")
+    from reporting import _render_markdown
+    try:
+        chart = charts.add_chart(result, request.model_dump())
+    except charts.ChartError as exc:
+        raise HTTPException(422, str(exc)) from None
+    result["markdown"] = _render_markdown(result)
+    task_store.STORE.update_result(task_id, result)
+    return {"chart": chart, "chart_count": len(result.get("charts", []))}
 
