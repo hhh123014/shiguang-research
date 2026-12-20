@@ -3,6 +3,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from deepseek_client import MODEL, build_messages, generate_plan
 from multi_fusion import answer_multi_fusion, build_multi_fusion_preview
+from reporting import generate_report, report_outline_from_preview
 from document_parser import MAX_BYTES, document_asset
 from research_workflow import RetrievalStrategy, WorkflowMode, workflow
 from text_chunking import DEFAULT_SIZE
@@ -222,6 +223,29 @@ async def run_multi_fusion(request: MultiFusionRequest):
 @app.post("/research/multi-fusion/answer", summary="确认逐题预览后生成并校验回答，不再联网搜索")
 def multi_fusion_answer(request: FusionConfirmation):
     return answer_multi_fusion(request.preview_id, request.confirm_cost)
+
+
+class ReportOutlineRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    preview_id: str = Field(pattern=r"^[0-9a-f]{32}$", description="多问题逐题融合返回的一次性 preview_id")
+
+
+class ReportGenerationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    report_id: str = Field(pattern=r"^[0-9a-f]{32}$", description="研报大纲返回的 report_id")
+    confirm_cost: bool = Field(default=False, strict=True, description="确认把大纲中的章节问题和资料来源发给 DeepSeek")
+
+
+@app.post("/research/report/outline", summary="消费逐题预览生成研报大纲：全局资料编号、研究范围、章节与局限，不调用模型")
+def report_outline(request: ReportOutlineRequest):
+    return report_outline_from_preview(request.preview_id)
+
+
+@app.post("/research/report/generate", summary="确认大纲后逐节生成研报、校验引用并汇总摘要与资料目录")
+def report_generate(request: ReportGenerationRequest):
+    return generate_report(request.report_id, request.confirm_cost)
 
 
 @app.get("/research/documents/{doc_id}/{asset}", summary="获取解析包、分块清单、向量清单或单张图片")
