@@ -6,6 +6,7 @@ from fastapi.responses import Response
 import charts
 import evaluation
 import report_output
+from integrated_report import run_integrated_report
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from deepseek_client import MODEL, build_messages, generate_plan
@@ -491,3 +492,21 @@ def add_report_chart(task_id: str, request: ReportChartRequest):
     task_store.STORE.update_result(task_id, result)
     return {"chart": chart, "chart_count": len(result.get("charts", []))}
 
+
+
+
+class IntegratedReportRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    topic: str = Field(min_length=1, max_length=200)
+    confirm_cost: bool = Field(default=False, strict=True)
+    confirm_search: bool = Field(default=False, strict=True)
+    top_k: int = Field(default=5, ge=2, le=8, strict=True)
+    web_query: str | None = Field(default=None, max_length=400)
+    document_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+
+
+@app.post("/research/report/full", summary="一体化研报工作流：一个入口从主题自动拆题、搜索、大纲、逐节生成并保存任务")
+async def integrated_report_workflow(request: IntegratedReportRequest):
+    return await run_integrated_report(request.topic, confirm_cost=request.confirm_cost, confirm_search=request.confirm_search,
+                                       top_k=request.top_k, web_query=request.web_query, document_id=request.document_id)
