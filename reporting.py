@@ -7,6 +7,7 @@ import unicodedata
 from fastapi import HTTPException
 
 from answering import INSUFFICIENT, checked_answer, generate_answer, prompt_values
+from claim_review import review_report
 from deepseek_client import MODEL
 from fusion import PREVIEW_SECONDS, save_preview, take_preview
 from source_dedup import page_key
@@ -279,5 +280,10 @@ def generate_report(report_id: str, confirm_cost: bool) -> dict:
               "status_counts": counts, "model": MODEL, "model_called": attempts > 0, "model_calls": attempts,
               "usage": usage_total}
     report["markdown"] = _render_markdown(report)
+    report["claim_review"] = review_report(report)
+    report["review_id"] = save_preview({
+        "kind": "claim_review", "topic": report["topic"], "review": report["claim_review"],
+    })
+    report["review_expires_in_seconds"] = PREVIEW_SECONDS
     report["steps"] = [f"逐节生成：{attempts} 节尝试调用 DeepSeek；{counts['answered']} 节通过，{counts['partial']} 节部分，{counts['failed']} 节失败，未自动重试"]
     return report

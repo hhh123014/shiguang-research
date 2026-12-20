@@ -2,6 +2,7 @@ from fastapi import FastAPI, Form, HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from deepseek_client import MODEL, build_messages, generate_plan
+from claim_review import take_claim_review
 from multi_fusion import answer_multi_fusion, build_multi_fusion_preview
 from reporting import generate_report, report_outline_from_preview
 from document_parser import MAX_BYTES, document_asset
@@ -246,6 +247,17 @@ def report_outline(request: ReportOutlineRequest):
 @app.post("/research/report/generate", summary="确认大纲后逐节生成研报、校验引用并汇总摘要与资料目录")
 def report_generate(request: ReportGenerationRequest):
     return generate_report(request.report_id, request.confirm_cost)
+
+
+class ReportReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    review_id: str = Field(pattern=r"^[0-9a-f]{32}$", description="研报生成返回的一次性 claim review 编号")
+
+
+@app.post("/research/report/review", summary="读取研报生成后的待人工复核线索，不调用模型")
+def report_review(request: ReportReviewRequest):
+    return take_claim_review(request.review_id)
 
 
 @app.get("/research/documents/{doc_id}/{asset}", summary="获取解析包、分块清单、向量清单或单张图片")
