@@ -1,0 +1,50 @@
+[
+  {
+    "case_id": "E01",
+    "question": "咖啡教学样本里，甲店拿铁的实付价是多少？",
+    "should_answer": true,
+    "expected_source_ids": [
+      "coffee-brief.pdf:price-table:甲店"
+    ]
+  },
+  {
+    "case_id": "E02",
+    "question": "乙店拿铁的实付价是多少？",
+    "should_answer": true,
+    "expected_source_ids": [
+      "coffee-brief.pdf:price-table:乙店"
+    ]
+  },
+  {
+    "case_id": "E03",
+    "question": "两家店的拿铁价格可以直接比较吗？",
+    "should_answer": true,
+    "expected_source_ids": [
+      "coffee-brief.pdf:comparison"
+    ]
+  },
+  {
+    "case_id": "E04",
+    "question": "引用核对通过就说明事实已经核实了吗？",
+    "should_answer": true,
+    "expected_source_ids": [
+      "project:reference-check-boundary"
+    ]
+  },
+  {
+    "case_id": "E05",
+    "question": "引用编号 [1] 在每一题里都指同一份资料吗？",
+    "should_answer": true,
+    "expected_source_ids": [
+      "project:global-reference-id"
+    ]
+  },
+  {
+    "case_id": "E06",
+    "question": "如果两段原文的价格冲突，程序会怎样处理？",
+    "should_answer": true,
+    "expected_source_ids": [
+      "project:conflict-keep-both"
+    ]
+  }
+]

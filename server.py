@@ -1,6 +1,10 @@
 from typing import Literal
 
 from fastapi import FastAPI, Form, HTTPException, UploadFile
+from fastapi.responses import Response
+
+import evaluation
+import report_output
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from deepseek_client import MODEL, build_messages, generate_plan
@@ -417,4 +421,43 @@ def decide_revision(revision_id: int, request: RevisionDecisionRequest):
         return revision.get_book().decide(revision_id, request.decision, request.note)
     except revision.RevisionError as exc:
         raise HTTPException(422, str(exc)) from None
+
+
+
+
+class EvaluationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    records: list[dict] = Field(min_length=1, max_length=500)
+    top_k: int = Field(default=3, ge=1, le=20, strict=True)
+
+
+@app.get("/research/tasks/{task_id}/report", summary="查看完整研报：结构、正文、引用、局限和全部修订记录")
+def view_research_report(task_id: str):
+    task = _get_task_or_404(task_id)
+    try:
+        return report_output.report_view(task, revision.get_book().history(task_id))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
+@app.get("/research/tasks/{task_id}/export", summary="导出完整研报：markdown、html 或 json，直接从保存结果生成")
+def export_research_report(task_id: str, fmt: Literal["markdown", "html", "json"] = "markdown"):
+    task = _get_task_or_404(task_id); result = task["state"].get("result")
+    if not result: raise HTTPException(409, "任务还没有生成的报告。")
+    item = report_output.export_report(result, fmt)
+    return Response(content=item["content"], media_type=item["media_type"], headers={"Content-Disposition": f'attachment; filename="report-{task_id[:8]}.{ {"markdown":"md","html":"html","json":"json"}[fmt] }"'})
+
+
+@app.post("/research/evaluations", summary="用固定问题集的逐题记录算命中率、漏答率、引用支持、耗时与费用")
+def evaluate_question_set(request: EvaluationRequest):
+    try:
+        return evaluation.evaluate_records(request.records, request.top_k)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
+@app.get("/research/evaluations/question-set", summary="查看固定六题评估问题集（题目与预期出处标识）")
+def evaluation_question_set():
+    return {"items": evaluation.load_fixed_set()}
 
