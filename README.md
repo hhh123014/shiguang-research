@@ -47,9 +47,8 @@ flowchart TD
 ```powershell
 git clone https://github.com/hhh123014/shiguang-research.git
 cd shiguang-research
-uv venv --python 3.12 .venv
-uv pip install --python .venv -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn server:app --host 127.0.0.1 --port 8000
+uv sync --locked
+uv run --locked uvicorn server:app --host 127.0.0.1 --port 8000
 ```
 
 打开 [研究台](http://127.0.0.1:8000/ui) 输入主题并选择预览。也可以在 [接口文档](http://127.0.0.1:8000/docs) 试用各个接口。
@@ -83,11 +82,12 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8000/research/report/full'
 文档解析使用独立的 Python 环境，避免 MinerU 与主服务的依赖版本冲突。在项目根目录运行以下命令，模型首次下载需要联网。
 
 ```powershell
-uv venv --python .venv\Scripts\python.exe .venv-mineru
-uv pip install --python .venv-mineru -r requirements-mineru.txt
-.\.venv\Scripts\python.exe -m backend.models.prepare_bge
-.\.venv\Scripts\python.exe -m backend.models.prepare_reranker
+uv sync --project tools/mineru --locked
+uv run --locked python -m backend.models.prepare_bge
+uv run --locked python -m backend.models.prepare_reranker
 ```
+
+解析时优先使用 `tools/mineru/.venv`，未安装时继续使用已有的 `.venv-mineru`。
 
 在接口文档中依次完成以下操作。上传文件须为带文字层的 PDF，大小不超过 10 MB，页数不超过 20 页。
 
@@ -112,11 +112,34 @@ uv pip install --python .venv-mineru -r requirements-mineru.txt
 
 [外部服务客户端](backend/clients/)与[本地模型配置](backend/models/)供各功能使用。[tests/](tests/) 包含业务测试和分层依赖检查，[scripts/](scripts/) 包含实验与发布检查。
 
+### 管理 Python 依赖
+
+[主服务](pyproject.toml)和 [MinerU](tools/mineru/pyproject.toml) 各自使用一份 `pyproject.toml` 声明依赖，`uv.lock` 记录实际安装的版本。在项目根目录运行命令，把 `包名` 换成需要的库。
+
+| 目的 | 命令 |
+| --- | --- |
+| 首次安装或拉取更新后同步主环境 | `uv sync --locked` |
+| 新增主服务依赖 | `uv add 包名` |
+| 新增仅供开发或测试使用的依赖 | `uv add --dev 包名` |
+| 移除主服务依赖 | `uv remove 包名` |
+| 仅为文档解析环境新增依赖 | `uv add --project tools/mineru 包名` |
+
+`uv add` 自动更新配置和锁文件，并安装依赖。`--locked` 会在配置与锁文件不一致时停止，避免启动或测试时意外改动版本。开发时可在启动命令末尾加 `--reload`，修改代码后服务会自动重启。
+
+依赖变更后，执行对应的导出命令，连同配置和锁文件一起提交。两个 `requirements` 文件只供兼容旧安装流程使用，由 uv 生成。
+
+```powershell
+uv export --locked --no-dev --no-hashes --no-annotate -o requirements.txt
+uv export --locked --no-dev --no-hashes --no-annotate --project tools/mineru -o requirements-mineru.txt
+```
+
+### 运行测试
+
 运行离线测试及发布检查，无需真实密钥。
 
 ```powershell
-.\.venv\Scripts\python.exe -B -X utf8 -m unittest discover -s tests
-.\.venv\Scripts\python.exe -B -X utf8 scripts/check_release.py
+uv run --locked python -B -X utf8 -m unittest discover -s tests
+uv run --locked python -B -X utf8 scripts/check_release.py
 ```
 
 修改前端源码后，在 `frontend/` 中执行 `npm ci` 和 `npm run build`。后端直接提供 `frontend/dist/` 中的页面和静态资源。

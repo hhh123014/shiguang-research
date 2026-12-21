@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from io import BytesIO
@@ -13,7 +14,7 @@ import httpx2
 from fastapi import HTTPException
 from pypdf import PdfWriter
 
-from backend.service.knowledge.document_parser import MAX_PAGES, check_pdf, run_mineru
+from backend.service.knowledge.document_parser import MAX_PAGES, check_pdf, mineru_python, run_mineru
 from server import app
 
 
@@ -26,6 +27,30 @@ def blank_pdf(pages=1, password=None):
         writer.encrypt(password)
     writer.write(out)
     return out.getvalue()
+
+
+class MineruEnvironmentTests(unittest.TestCase):
+    def test_prefer_uv_project_and_support_legacy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            executable = Path("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+            legacy = root / ".venv-mineru" / executable
+            current = root / "tools" / "mineru" / ".venv" / executable
+            legacy.parent.mkdir(parents=True)
+            legacy.touch()
+            self.assertEqual(mineru_python(root), legacy)
+            current.parent.mkdir(parents=True)
+            current.touch()
+            self.assertEqual(mineru_python(root), current)
+
+    def test_missing_parser_shows_install_command(self):
+        with tempfile.TemporaryDirectory() as folder, patch(
+            "backend.service.knowledge.document_parser.ROOT", Path(folder)
+        ):
+            with self.assertRaises(HTTPException) as error:
+                run_mineru(Path("input.pdf"), Path("parsed.zip"))
+            self.assertEqual(error.exception.status_code, 503)
+            self.assertIn("uv sync --project tools/mineru --locked", error.exception.detail)
 
 
 class DocumentTests(unittest.IsolatedAsyncioTestCase):
@@ -130,7 +155,7 @@ class DocumentTests(unittest.IsolatedAsyncioTestCase):
         self.run.assert_not_called()
 
     def test_timeout_does_not_retry_or_leak_details(self):
-        with patch("backend.service.knowledge.document_parser.PYTHON", Path(__file__)), patch("subprocess.run") as command:
+        with patch("backend.service.knowledge.document_parser.mineru_python", return_value=Path(__file__)), patch("subprocess.run") as command:
             command.side_effect = subprocess.TimeoutExpired("private", 120)
             with self.assertRaises(HTTPException) as error:
                 run_mineru(Path("input.pdf"), Path("result.zip"))

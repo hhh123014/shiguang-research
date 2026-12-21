@@ -15,6 +15,7 @@ REQUIRED = {"README.md", "server.py", "backend/paths.py", "backend/controller/re
             "backend/service/task_service.py", "backend/repository/task_store.py",
             "backend/service/workflows/research_workflow.py", "backend/service/retrieval/multi_fusion.py",
             "backend/repository/evaluation/evaluation_set.json", "requirements.txt",
+            ".python-version", "pyproject.toml", "uv.lock", "tools/mineru/pyproject.toml", "tools/mineru/uv.lock",
             "requirements-mineru.txt", ".env.example", ".gitignore", "frontend/dist/index.html",
             "backend/repository/evaluation/annual_evidence.json", "backend/repository/evaluation/quality-experiment.json",
             "tests/fixtures/strategy_comparison.json", "tests/fixtures/annual_retrieval.json",
@@ -45,7 +46,7 @@ def main() -> int:
             continue
         if path.stat().st_size > 5 * 1024 * 1024:
             errors.append(f"候选文件超过 5 MB：{name}")
-        if path.suffix.lower() in {".py", ".md", ".txt", ".json", ".yml", ".yaml", ".toml", ".http"}:
+        if path.suffix.lower() in {".py", ".md", ".txt", ".json", ".yml", ".yaml", ".toml", ".lock", ".http"}:
             text = path.read_text(encoding="utf-8", errors="ignore")
             if SECRET.search(text):
                 errors.append("疑似真实密钥（只报文件名）：" + name)

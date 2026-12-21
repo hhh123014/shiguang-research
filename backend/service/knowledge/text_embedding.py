@@ -49,7 +49,7 @@ def load_model():
         )
         return tokenizer, session
     except Exception as exc:
-        raise HTTPException(503, "本地模型加载失败，请先运行 python -m backend.models.prepare_bge 校验文件。") from exc
+        raise HTTPException(503, "本地模型加载失败，请先运行 uv run --locked python -m backend.models.prepare_bge 校验文件。") from exc
 
 
 def encode_text(text: str, label: str) -> list[float]:

@@ -17,10 +17,17 @@ from pypdf.errors import PyPdfError
 from backend.paths import PROJECT_ROOT as ROOT
 from backend.repository import document_store
 
-PYTHON = ROOT / ".venv-mineru" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 MAX_BYTES = 10 * 1024 * 1024
 MAX_PAGES = 20
 LOCK = threading.Lock()
+
+
+def mineru_python(root: Path) -> Path:
+    """优先使用 uv 子项目，兼容原有的独立解析环境。"""
+    executable = "Scripts/python.exe" if os.name == "nt" else "bin/python"
+    current = root / "tools" / "mineru" / ".venv" / executable
+    legacy = root / ".venv-mineru" / executable
+    return current if current.is_file() or not legacy.is_file() else legacy
 
 
 def check_pdf(data: bytes) -> int:
@@ -42,8 +49,9 @@ def check_pdf(data: bytes) -> int:
 
 def run_mineru(source: Path, archive: Path):
     """使用固定文件名和本机解析器，不把上传的文件名拼进命令。"""
-    if not PYTHON.is_file():
-        raise HTTPException(503, "缺少 MinerU 环境，请按第十步笔记安装。")
+    python = mineru_python(ROOT)
+    if not python.is_file():
+        raise HTTPException(503, "缺少 MinerU 环境，请在项目根目录运行 uv sync --project tools/mineru --locked。")
     env = {key: value for key, value in os.environ.items()
            if not key.upper().startswith(("MINERU_", "DEEPSEEK_", "TAVILY_", "OPENAI_"))}
     env.update(
@@ -51,7 +59,7 @@ def run_mineru(source: Path, archive: Path):
         MINERU_FLASH_LAYOUT_CONFIDENCE_THRESHOLD="0", MINERU_MODEL_ONNX_DEVICE="cpu",
     )
     command = [
-        str(PYTHON), "-I", "-m", "mineru.kit.main", "parse", str(source),
+        str(python), "-I", "-m", "mineru.kit.main", "parse", str(source),
         "-o", str(archive), "--format", "zip", "--tier", "flash", "--ocr-mode", "txt",
     ]
     try:

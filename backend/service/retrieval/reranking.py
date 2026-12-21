@@ -29,7 +29,7 @@ def load_reranker():
         )
         return tokenizer, session
     except Exception as exc:
-        raise HTTPException(503, "无法加载本机重排序模型，请先运行 python -m backend.models.prepare_reranker 或选择 hybrid。") from exc
+        raise HTTPException(503, "无法加载本机重排序模型，请先运行 uv run --locked python -m backend.models.prepare_reranker 或选择 hybrid。") from exc
 
 
 def ranking_text(row: dict) -> str:
