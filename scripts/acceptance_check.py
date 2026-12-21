@@ -48,7 +48,7 @@ fields = schema.get("components", {}).get("schemas", {}).get(ref.split("/")[-1],
 check("S11", "研报支持按需人工审批且默认不启用", (approval, "post") in actual and
       fields.get("require_approval", {}).get("default") is False, "检查审批开关和恢复路径")
 st, _, raw = call("GET", "/research/evaluations/question-set")
-cases = json.loads((ROOT / "backend/evaluation/evaluation_set.json").read_text(encoding="utf-8"))
+cases = json.loads((ROOT / "backend/repository/evaluation/evaluation_set.json").read_text(encoding="utf-8"))
 live = (js(raw) or {}).get("items", [])
 case_ids = {x["case_id"] for x in cases}
 check("F01", "题集逐题一致且编号唯一", st == 200 and live == cases and

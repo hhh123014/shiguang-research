@@ -8,12 +8,12 @@ from unittest.mock import patch
 
 import httpx2
 
-from backend.evaluation import evaluation
-from backend.reports import report_output
-from backend.storage import revision
-from backend.storage import task_store
+from backend.service.evaluation import evaluation
+from backend.service.reports import report_output
+from backend.service import revision
+from backend.repository import task_store
 from server import app
-from backend.storage.task_store import TaskStore
+from backend.repository.task_store import TaskStore
 
 
 def make_result():
@@ -32,7 +32,7 @@ class DisplayEvaluationTests(unittest.IsolatedAsyncioTestCase):
         self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.path = os.path.join(self.tmp.name, "tasks.sqlite3"); self.store = TaskStore(self.path)
         self.book = revision.RevisionBook(self.path, self.store)
-        self.enterContext(patch("backend.storage.task_store.STORE", self.store)); self.enterContext(patch("backend.storage.revision.BOOK", self.book))
+        self.enterContext(patch("backend.repository.task_store.STORE", self.store)); self.enterContext(patch("backend.service.revision.BOOK", self.book))
         self.client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
         self.tid = self.store.create_task("咖啡价格报告")["task_id"]; self.store.update_result(self.tid, make_result())

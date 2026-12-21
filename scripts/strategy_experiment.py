@@ -5,7 +5,7 @@ ROOT=Path(__file__).resolve().parents[1]; BASE="http://127.0.0.1:8000"
 def post(path,body):
     req=urllib.request.Request(BASE+path,data=json.dumps(body,ensure_ascii=False).encode(),headers={"content-type":"application/json"},method="POST")
     with urllib.request.urlopen(req,timeout=120) as r: return json.loads(r.read())
-cases=json.loads((ROOT/"backend/evaluation/evaluation_set.json").read_text(encoding="utf-8"))
+cases=json.loads((ROOT/"backend/repository/evaluation/evaluation_set.json").read_text(encoding="utf-8"))
 strategies=["vector","keyword","hybrid","rerank"]; allrows=[]; summary={}
 for st in strategies:
     rows=[]; t0=time.perf_counter()

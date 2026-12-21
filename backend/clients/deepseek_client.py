@@ -12,7 +12,7 @@ from langchain_deepseek import ChatDeepSeek
 from pydantic import SecretStr
 
 from backend.paths import ENV_FILE
-from backend.storage import usage_ledger
+from backend.repository import usage_ledger
 
 MODEL = "deepseek-flash"
 SYSTEM_PROMPT = (

@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, ValidationError
 from tavily import AsyncTavilyClient, errors
 
 from backend.paths import ENV_FILE
-from backend.storage import usage_ledger
+from backend.repository import usage_ledger
 
 MAX_RESULTS = 3
 

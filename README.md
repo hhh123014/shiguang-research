@@ -100,15 +100,17 @@ uv pip install --python .venv-mineru -r requirements-mineru.txt
 
 ## 开发与测试
 
-| 代码位置 | 职责 |
-| --- | --- |
-| [server.py](server.py) · [frontend/](frontend/src/) | FastAPI 接口和 React 研究台 |
-| [workflows/](backend/workflows/) · [clients/](backend/clients/) | 研究流程、人工审批、外部服务调用 |
-| [knowledge/](backend/knowledge/) · [models/](backend/models/) | 文档处理、模型准备与向量存储 |
-| [retrieval/](backend/retrieval/) · [reports/](backend/reports/) | 资料筛选、报告生成、引用复核与导出 |
-| [网页排版](backend/reports/report_html.py) · [报告样式](backend/reports/report.css) | 引用跳转、图表布局、移动端适配和打印样式 |
-| [storage/](backend/storage/) · [evaluation/](backend/evaluation/) | 进度保存、用量记录与质量评估 |
-| [tests/](tests/) · [scripts/](scripts/) | 离线测试、实验与发布检查 |
+后端采用三层架构。[server.py](server.py) 创建应用并注册路由，页面代码在 [frontend/src/](frontend/src/)。
+
+| 层次 | 职责 | 以恢复研究任务为例 |
+| --- | --- | --- |
+| [Controller · 控制层](backend/controller/) | 接收请求、检查参数、返回响应 | [task_controller.py](backend/controller/task_controller.py) 接收任务编号和费用确认 |
+| [Service · 业务层](backend/service/) | 执行研究流程、处理业务规则 | [task_service.py](backend/service/task_service.py) 决定预览、复用结果或继续生成 |
+| [Repository · 数据访问层](backend/repository/) | 读写任务、文档、向量和审批记录 | [task_store.py](backend/repository/task_store.py) 读取进度并保存执行结果 |
+
+整篇报告从 [研报接口](backend/controller/report_controller.py) 进入 [研究流程](backend/service/workflows/integrated_report.py)，依次完成[资料检索](backend/service/retrieval/)、[写作和引用校验](backend/service/reports/)。网页导出由[排版代码](backend/service/reports/report_html.py)和[打印样式](backend/service/reports/report.css)共同生成。
+
+[外部服务客户端](backend/clients/)与[本地模型配置](backend/models/)供各功能使用。[tests/](tests/) 包含业务测试和分层依赖检查，[scripts/](scripts/) 包含实验与发布检查。
 
 运行离线测试及发布检查，无需真实密钥。
 

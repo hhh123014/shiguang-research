@@ -8,10 +8,10 @@ from unittest.mock import AsyncMock, patch
 import httpx2
 from fastapi import HTTPException
 
-from backend.workflows import integrated_report
-from backend.storage import task_store
+from backend.service.workflows import integrated_report
+from backend.repository import task_store
 from server import app
-from backend.storage.task_store import TaskStore
+from backend.repository.task_store import TaskStore
 
 PLAN = {"items": [{"question": "问题一？", "suggested_source": "资料一"}, {"question": "问题二？", "suggested_source": "资料二"}, {"question": "问题三？", "suggested_source": "资料三"}]}
 OUTLINE = {"report_id": "a" * 32, "title": "测试主题 研究报告", "status": "outline", "sections": [{"section_id": "S1"}], "references": []}
@@ -22,11 +22,11 @@ class IntegratedReportTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.store = TaskStore(os.path.join(self.tmp.name, "tasks.sqlite3"))
-        self.enterContext(patch("backend.storage.task_store.STORE", self.store))
-        self.gp = self.enterContext(patch("backend.workflows.integrated_report.generate_plan", return_value={"plan": json.dumps(PLAN, ensure_ascii=False), "usage": {"total_tokens": 10}}))
-        self.mf = self.enterContext(patch("backend.workflows.integrated_report.build_multi_fusion_preview", new=AsyncMock(return_value={"status": "preview", "preview_id": "c" * 32, "search_count": 1})))
-        self.outline = self.enterContext(patch("backend.workflows.integrated_report.report_outline_from_preview", return_value=dict(OUTLINE)))
-        self.gen = self.enterContext(patch("backend.workflows.integrated_report.generate_report", return_value=dict(RESULT)))
+        self.enterContext(patch("backend.repository.task_store.STORE", self.store))
+        self.gp = self.enterContext(patch("backend.service.workflows.integrated_report.generate_plan", return_value={"plan": json.dumps(PLAN, ensure_ascii=False), "usage": {"total_tokens": 10}}))
+        self.mf = self.enterContext(patch("backend.service.workflows.integrated_report.build_multi_fusion_preview", new=AsyncMock(return_value={"status": "preview", "preview_id": "c" * 32, "search_count": 1})))
+        self.outline = self.enterContext(patch("backend.service.workflows.integrated_report.report_outline_from_preview", return_value=dict(OUTLINE)))
+        self.gen = self.enterContext(patch("backend.service.workflows.integrated_report.generate_report", return_value=dict(RESULT)))
 
     async def test_unconfirmed_returns_preview_and_zero_calls(self):
         for kw in ({}, {"confirm_cost": True}, {"confirm_search": True}):
@@ -64,4 +64,3 @@ class IntegratedReportTests(unittest.IsolatedAsyncioTestCase):
         r = await client.post("/research/report/full", json={"topic": "咖啡价格"}); self.assertEqual(r.status_code, 200); self.assertTrue(r.json()["preview"])
         r = await client.post("/research/report/full", json={"topic": "咖啡价格", "confirm_cost": True}); self.assertTrue(r.json()["preview"])
         self.gp.assert_not_called()
-

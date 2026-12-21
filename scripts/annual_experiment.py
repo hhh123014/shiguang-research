@@ -12,13 +12,13 @@ ROOT = Path(__file__).resolve().parents[1]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
-from backend.knowledge import document_parser
-from backend.knowledge import vector_store
+from backend.repository import document_store
+from backend.repository import vector_store
 from milvus_lite.server_manager import server_manager_instance
-from backend.workflows.research_workflow import workflow
-from backend.knowledge.text_embedding import embed_chunks
+from backend.service.workflows.research_workflow import workflow
+from backend.service.knowledge.text_embedding import embed_chunks
 
-DATA = json.loads((ROOT / "backend/evaluation/annual_evidence.json").read_text(encoding="utf-8"))
+DATA = json.loads((ROOT / "backend/repository/evaluation/annual_evidence.json").read_text(encoding="utf-8"))
 STRATEGIES = ("vector", "keyword", "hybrid", "rerank")
 
 
@@ -43,7 +43,7 @@ def annual_index():
         raise RuntimeError("请从独立进程启动实验，避免混用已打开的知识库。")
     with tempfile.TemporaryDirectory(prefix="shiguang-annual-") as folder:
         path = Path(folder)
-        with patch.object(document_parser, "OUTPUT", path), patch.object(vector_store, "DATABASE", path / "annual.db"):
+        with patch.object(document_store, "OUTPUT", path), patch.object(vector_store, "DATABASE", path / "annual.db"):
             try:
                 for doc_id, blocks in documents():
                     embed_chunks(doc_id, blocks)

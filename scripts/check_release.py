@@ -11,11 +11,12 @@ FORBIDDEN_PARTS = (".venv/", ".venv-mineru/", ".models/", ".mineru/", "output/pa
 FORBIDDEN_NAMES = {".env", "backend/README.md", "requests.http", "RELEASE_CHECKLIST.md"}
 LOCAL_ONLY = ("docs/", "reports/", "examples/", "output/")
 SECRET = re.compile(r"(?:sk-[A-Za-z0-9]{20,}|tvly-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,})")
-REQUIRED = {"README.md", "server.py", "backend/paths.py",
-            "backend/workflows/research_workflow.py", "backend/retrieval/multi_fusion.py",
-            "backend/evaluation/evaluation_set.json", "requirements.txt",
+REQUIRED = {"README.md", "server.py", "backend/paths.py", "backend/controller/report_controller.py",
+            "backend/service/task_service.py", "backend/repository/task_store.py",
+            "backend/service/workflows/research_workflow.py", "backend/service/retrieval/multi_fusion.py",
+            "backend/repository/evaluation/evaluation_set.json", "requirements.txt",
             "requirements-mineru.txt", ".env.example", ".gitignore", "frontend/dist/index.html",
-            "backend/evaluation/annual_evidence.json", "backend/evaluation/quality-experiment.json",
+            "backend/repository/evaluation/annual_evidence.json", "backend/repository/evaluation/quality-experiment.json",
             "tests/fixtures/strategy_comparison.json", "tests/fixtures/annual_retrieval.json",
             "tests/test_multi_fusion.py"}
 

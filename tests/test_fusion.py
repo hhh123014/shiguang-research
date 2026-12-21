@@ -7,7 +7,7 @@ from unittest.mock import patch
 import httpx2
 from fastapi import HTTPException
 
-from backend.retrieval.fusion import choose_sources, combine_sources, save_preview, take_preview
+from backend.service.retrieval.fusion import choose_sources, combine_sources, save_preview, take_preview
 from server import app
 
 DOC = "b" * 32
@@ -25,13 +25,13 @@ class FusionTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
-        self.enterContext(patch("backend.retrieval.fusion._previews", {}))
-        self.enterContext(patch("backend.workflows.research_workflow.encode_text", return_value=[1.0]))
-        self.local = self.enterContext(patch("backend.workflows.research_workflow.search_vectors", return_value=[BLOCK]))
-        self.enterContext(patch("backend.workflows.research_workflow.read_search_corpus", return_value=[BLOCK]))
-        self.web = self.enterContext(patch("backend.workflows.research_workflow.search_questions", return_value=[GROUP]))
-        self.rank = self.enterContext(patch("backend.retrieval.reranking.relevance", return_value=1.0))
-        self.model = self.enterContext(patch("backend.workflows.research_workflow.generate_answer"))
+        self.enterContext(patch("backend.service.retrieval.fusion._previews", {}))
+        self.enterContext(patch("backend.service.workflows.research_workflow.encode_text", return_value=[1.0]))
+        self.local = self.enterContext(patch("backend.service.workflows.research_workflow.search_vectors", return_value=[BLOCK]))
+        self.enterContext(patch("backend.service.workflows.research_workflow.read_search_corpus", return_value=[BLOCK]))
+        self.web = self.enterContext(patch("backend.service.workflows.research_workflow.search_questions", return_value=[GROUP]))
+        self.rank = self.enterContext(patch("backend.service.retrieval.reranking.relevance", return_value=1.0))
+        self.model = self.enterContext(patch("backend.service.workflows.research_workflow.generate_answer"))
 
     async def preview(self, **kwargs):
         return await self.client.post("/research/fusion", json={
@@ -149,7 +149,7 @@ class FusionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([(s["kind"], s["score"]) for s in selected], [("local", 5), ("web", -1)])
 
     def test_expired_preview(self):
-        with patch("backend.retrieval.fusion.time.monotonic", side_effect=[0, 901]):
+        with patch("backend.service.retrieval.fusion.time.monotonic", side_effect=[0, 901]):
             key = save_preview({})
             with self.assertRaises(HTTPException) as err:
                 take_preview(key)

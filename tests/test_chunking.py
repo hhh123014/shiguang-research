@@ -3,7 +3,7 @@
 import unittest
 from copy import deepcopy
 
-from backend.knowledge.text_chunking import clean_blocks, split_blocks
+from backend.service.knowledge.text_chunking import clean_blocks, split_blocks
 
 
 def block(text, page=1, kind="text", **extra):

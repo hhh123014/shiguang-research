@@ -1,7 +1,7 @@
 """第32步：回答不完整诊断 gaps 字段与旧格式兼容测试。"""
 import json
 import unittest
-from backend.reports.answering import checked_answer
+from backend.service.reports.answering import checked_answer
 
 
 class PartialDiagnosisTests(unittest.TestCase):

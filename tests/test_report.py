@@ -9,10 +9,10 @@ from unittest.mock import patch
 import httpx2
 from fastapi import HTTPException
 
-from backend.reports import reporting
-from backend.retrieval import fusion
-from backend.retrieval.fusion import save_preview
-from backend.reports.reporting import build_reference_registry, build_report_outline
+from backend.service.reports import reporting
+from backend.service.retrieval import fusion
+from backend.service.retrieval.fusion import save_preview
+from backend.service.reports.reporting import build_reference_registry, build_report_outline
 from server import app
 
 DOC = "f" * 32
@@ -44,8 +44,8 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
-        self.enterContext(patch("backend.retrieval.fusion._previews", {}))
-        self.model = self.enterContext(patch("backend.reports.reporting.generate_answer", side_effect=self.valid_model))
+        self.enterContext(patch("backend.service.retrieval.fusion._previews", {}))
+        self.model = self.enterContext(patch("backend.service.reports.reporting.generate_answer", side_effect=self.valid_model))
 
     def valid_model(self, values):
         payload = json.loads(values["payload"])
@@ -222,4 +222,3 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
         replies = await asyncio.gather(*[self.generate(rid) for _ in range(2)])
         self.assertEqual(sorted(r.status_code for r in replies), [200, 410])
         self.assertEqual(self.model.call_count, 3)
-

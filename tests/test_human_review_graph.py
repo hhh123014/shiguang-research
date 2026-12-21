@@ -2,7 +2,7 @@
 import os, tempfile, unittest
 from unittest.mock import patch
 import httpx2
-from backend.workflows import human_review_graph as hrg
+from backend.service.workflows import human_review_graph as hrg
 from server import app
 
 

@@ -4,7 +4,7 @@ import copy
 import re
 import unittest
 
-from backend.reports.report_output import export_report
+from backend.service.reports.report_output import export_report
 
 
 def render(data):

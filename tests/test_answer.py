@@ -25,9 +25,9 @@ class AnswerTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://testserver")
         self.addAsyncCleanup(self.client.aclose)
-        self.encode = self.enterContext(patch("backend.workflows.research_workflow.encode_text", return_value=[1.0]))
-        self.search = self.enterContext(patch("backend.workflows.research_workflow.search_vectors", return_value=MATCHES))
-        self.tavily = self.enterContext(patch("backend.workflows.research_workflow.search_questions"))
+        self.encode = self.enterContext(patch("backend.service.workflows.research_workflow.encode_text", return_value=[1.0]))
+        self.search = self.enterContext(patch("backend.service.workflows.research_workflow.search_vectors", return_value=MATCHES))
+        self.tavily = self.enterContext(patch("backend.service.workflows.research_workflow.search_questions"))
         self.key = self.enterContext(patch("backend.clients.deepseek_client.read_api_key", return_value="test-only"))
         self.send = self.enterContext(patch.object(httpx2.HTTPTransport, "handle_request"))
 

@@ -11,7 +11,7 @@ class StrategyResultTests(unittest.TestCase):
     def setUp(self):
         path = ROOT / "tests/fixtures/strategy_comparison.json"
         self.report = json.loads(path.read_text(encoding="utf-8"))
-        questions = json.loads((ROOT / "backend/evaluation/evaluation_set.json").read_text(encoding="utf-8"))
+        questions = json.loads((ROOT / "backend/repository/evaluation/evaluation_set.json").read_text(encoding="utf-8"))
         self.expected = {q["case_id"]: set(q["expected_source_ids"]) for q in questions}
 
     def test_twenty_cases_and_four_strategies(self):
